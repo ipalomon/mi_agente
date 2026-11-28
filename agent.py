@@ -9,6 +9,10 @@ responda con texto.
 import json
 import os
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from openai import APIError, OpenAI
 
 from tools import OPENAI_TOOLS, ejecutar_herramienta
@@ -27,10 +31,13 @@ _INSTRUCCIONES = (
 
 
 class Agent:
-    def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None:
+    def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None: 
         # OpenAI() lee OPENAI_API_KEY del entorno si no se pasa un cliente.
-        self.client = client or OpenAI()
-        self.model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+        self.client = client or OpenAI(
+            api_key=os.getenv("GROQ_API_KEY"),
+            base_url=os.getenv("GROQ_BASE_URL"),
+        )
+        self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         self.mensajes: list[dict] = [{"role": "system", "content": _INSTRUCCIONES}]
 
     def preguntar(self, texto: str) -> str:
