@@ -11,8 +11,8 @@ from agent import Agent
 def main() -> None:
     # .env solo se lee aquí. El resto del programa usa variables ya cargadas.
     load_dotenv()
-    if not os.getenv("OPENAI_API_KEY"):
-        print("Falta OPENAI_API_KEY. Copia .env.example a .env y escribe tu clave.")
+    if not os.getenv("GROQ_API_KEY"):
+        print("Falta GROQ_API_KEY. Copia .env.example a .env y escribe tu clave.")
         sys.exit(1)
 
     agente = Agent()
