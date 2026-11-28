@@ -1,0 +1,92 @@
+"""Bucle del agente: el modelo decide y Python ejecuta.
+
+El modelo no llama a las funciones. Si necesita una, devuelve tool_calls
+(nombre, argumentos JSON e id). Este módulo ejecuta la función, guarda el
+resultado como mensaje role=tool y vuelve a preguntar al modelo hasta que
+responda con texto.
+"""
+
+import json
+import os
+
+from openai import APIError, OpenAI
+
+from tools import OPENAI_TOOLS, ejecutar_herramienta
+
+# Tope para que una cadena de herramientas no se quede dando vueltas.
+MAX_ITERACIONES = 5
+
+_INSTRUCCIONES = (
+    "Eres un asistente que responde en español. "
+    "Usa una herramienta solo cuando el dato no esté en la conversación: "
+    "la hora o la fecha de hoy, un cálculo, o información actual de Internet. "
+    "Cuando recibas el resultado, redáctalo para el usuario. "
+    "Si la herramienta devuelve un error, explícalo y no inventes el dato. "
+    "Si no hace falta ninguna herramienta, responde directamente."
+)
+
+
+class Agent:
+    def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None:
+        # OpenAI() lee OPENAI_API_KEY del entorno si no se pasa un cliente.
+        self.client = client or OpenAI()
+        self.model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+        self.mensajes: list[dict] = [{"role": "system", "content": _INSTRUCCIONES}]
+
+    def preguntar(self, texto: str) -> str:
+        """Añade la pregunta del usuario y recorre el bucle hasta una respuesta."""
+        self.mensajes.append({"role": "user", "content": texto})
+        try:
+            return self._bucle()
+        except APIError as exc:
+            # La pregunta ya está en el historial; se anota el fallo para
+            # que un turno posterior no crea que el modelo contestó.
+            aviso = f"No se pudo contactar con el modelo: {exc}"
+            self.mensajes.append({"role": "assistant", "content": aviso})
+            return aviso
+
+    def _bucle(self) -> str:
+        """Una iteración = una llamada al modelo, más las herramientas que pida."""
+        for _ in range(MAX_ITERACIONES):
+            respuesta = self.client.chat.completions.create(
+                model=self.model,
+                messages=self.mensajes,
+                tools=OPENAI_TOOLS,
+                tool_choice="auto",
+            )
+            mensaje = respuesta.choices[0].message
+
+            # Sin tool_calls el modelo ya tiene la respuesta final.
+            if not mensaje.tool_calls:
+                texto = mensaje.content or ""
+                self.mensajes.append({"role": "assistant", "content": texto})
+                return texto
+
+            # Hay que conservar la petición (con sus ids) antes de los resultados.
+            # Si no, la API rechaza los mensajes role=tool por no tener pareja.
+            self.mensajes.append(mensaje.model_dump(exclude_none=True))
+
+            for llamada in mensaje.tool_calls:
+                self.mensajes.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": llamada.id,
+                        "content": self._ejecutar(llamada),
+                    }
+                )
+
+        aviso = "Se alcanzó el límite de herramientas sin una respuesta final."
+        self.mensajes.append({"role": "assistant", "content": aviso})
+        return aviso
+
+    def _ejecutar(self, llamada) -> str:
+        """Traduce una tool_call del modelo en una llamada local."""
+        nombre = llamada.function.name
+        bruto = llamada.function.arguments or "{}"
+        try:
+            argumentos = json.loads(bruto)
+        except json.JSONDecodeError:
+            return "Error: los argumentos no son JSON válido."
+        if not isinstance(argumentos, dict):
+            return "Error: los argumentos deben ser un objeto JSON."
+        return ejecutar_herramienta(nombre, argumentos)
