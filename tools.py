@@ -10,6 +10,8 @@ import ast
 import operator
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from ddgs import DDGS
+from ddgs.exceptions import DDGSException
 
 
 def fecha_hora(zona: str | None = None) -> str:
