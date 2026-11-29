@@ -31,8 +31,16 @@ _INSTRUCCIONES = (
 
 
 class Agent:
-    def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None: 
-        # OpenAI() lee OPENAI_API_KEY del entorno si no se pasa un cliente.
+    def __init__(
+        self,
+        client: OpenAI | None = None,
+        model: str | None = None
+        ) -> None: 
+
+        # CONEXIÓN CON GROQ
+        # MODIFICADO anteriormente:
+        # Se configura la URL de Groq y su clave API.
+        # Antes utilizábamos el cliente predeterminado de OpenAI.
         self.client = client or OpenAI(
             api_key=os.getenv("GROQ_API_KEY"),
             base_url=os.getenv("GROQ_BASE_URL"),
@@ -88,12 +96,24 @@ class Agent:
 
     def _ejecutar(self, llamada) -> str:
         """Traduce una tool_call del modelo en una llamada local."""
+
         nombre = llamada.function.name
         bruto = llamada.function.arguments or "{}"
+
         try:
             argumentos = json.loads(bruto)
         except json.JSONDecodeError:
             return "Error: los argumentos no son JSON válido."
+
         if not isinstance(argumentos, dict):
             return "Error: los argumentos deben ser un objeto JSON."
-        return ejecutar_herramienta(nombre, argumentos)
+
+        # Mostrar qué ha decidido ejecutar el modelo
+        print(f"\n[TOOL] Ejecutando: {nombre}")
+        print(f"[TOOL] Argumentos: {argumentos}")
+
+        resultado = ejecutar_herramienta(nombre, argumentos)
+
+        print(f"[TOOL] Resultado: {resultado}\n")
+
+        return resultado
