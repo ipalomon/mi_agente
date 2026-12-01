@@ -1,0 +1,10 @@
+[
+  {
+    "role": "user",
+    "content": "Tú: Me llamo Carlos y estoy desarrollando un agente en Python."
+  },
+  {
+    "role": "user",
+    "content": "Tú: ¿Cómo me llamo y qué estoy desarrollando?"
+  }
+]

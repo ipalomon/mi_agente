@@ -489,7 +489,7 @@ salir
 
 ### Próximas mejoras previstas
 
-- [ ] Memoria persistente entre conversaciones.
+- [x] Memoria persistente entre conversaciones.
 - [ ] Mejorar la gestión de errores.
 - [ ] Incorporar nuevas herramientas.
 - [ ] Añadir validación de argumentos.

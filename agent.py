@@ -17,6 +17,8 @@ from openai import APIError, OpenAI
 
 from tools import OPENAI_TOOLS, ejecutar_herramienta
 
+from memory import Memory
+
 # Tope para que una cadena de herramientas no se quede dando vueltas.
 MAX_ITERACIONES = 5
 
@@ -46,18 +48,25 @@ class Agent:
             base_url=os.getenv("GROQ_BASE_URL"),
         )
         self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+        self.memory = Memory()
         self.mensajes: list[dict] = [{"role": "system", "content": _INSTRUCCIONES}]
+        # Recuperamos los mensajes de conversaciones anteriores.
+        self.mensajes.extend(self.memory.cargar())
 
     def preguntar(self, texto: str) -> str:
         """Añade la pregunta del usuario y recorre el bucle hasta una respuesta."""
         self.mensajes.append({"role": "user", "content": texto})
-        try:
+         # Guardamos el historial sin las instrucciones del sistema.
+        self.memory.guardar(self.mensajes[1:])
+        try:            
             return self._bucle()
         except APIError as exc:
             # La pregunta ya está en el historial; se anota el fallo para
             # que un turno posterior no crea que el modelo contestó.
             aviso = f"No se pudo contactar con el modelo: {exc}"
             self.mensajes.append({"role": "assistant", "content": aviso})
+            #  persistimos también el mensaje de error.
+            self.memory.guardar(self.mensajes[1:])
             return aviso
 
     def _bucle(self) -> str:
@@ -92,6 +101,9 @@ class Agent:
 
         aviso = "Se alcanzó el límite de herramientas sin una respuesta final."
         self.mensajes.append({"role": "assistant", "content": aviso})
+
+        #  guardamos el historial aunque se alcance el límite.
+        self.memory.guardar(self.mensajes[1:])
         return aviso
 
     def _ejecutar(self, llamada) -> str:
