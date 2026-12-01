@@ -490,6 +490,9 @@ salir
 ### Próximas mejoras previstas
 
 - [x] Memoria persistente entre conversaciones.
+        Ahora tenemos dos capas:
+        - Memoria temporal: self.mensajes, que mantiene los mensajes durante la ejecución.
+        - Memoria persistente: memory.py, que guarda y recupera esos mensajes mediante conversation.json.
 - [ ] Mejorar la gestión de errores.
 - [ ] Incorporar nuevas herramientas.
 - [ ] Añadir validación de argumentos.
