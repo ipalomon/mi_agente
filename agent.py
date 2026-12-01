@@ -31,6 +31,48 @@ _INSTRUCCIONES = (
     "Si no hace falta ninguna herramienta, responde directamente."
 )
 
+_INSTRUCCIONES_MEMORIA = """
+Analiza el mensaje del usuario e identifica información que pueda ser
+útil para recordar en futuras conversaciones.
+
+Considera relevante:
+- Proyectos que está desarrollando. Categoría: proyecto.
+- Lenguajes de programación y versiones. Categoría: tecnologia.
+- Herramientas, frameworks y librerías. Categoría: herramienta.
+- Proveedores de servicios LLM. Categoría: proveedor.
+- Preferencias estables de trabajo o configuración. Categoría: preferencia.
+- Objetivos y decisiones importantes de sus proyectos. Categoría: objetivo.
+
+Utiliza siempre la categoría más específica posible.
+No utilices la categoría proyecto para información que tenga
+una categoría más específica.
+
+No consideres relevante:
+- Saludos y conversaciones triviales.
+- Preguntas puntuales.
+- Información temporal que pronto dejará de ser útil.
+- Contraseñas, claves API, credenciales o información sensible.
+
+Devuelve exclusivamente un JSON válido con esta estructura:
+
+{
+    "conocimientos": [
+        {
+            "categoria": "proyecto",
+            "contenido": "Descripción del conocimiento"
+        }
+    ]
+}
+
+Si no encuentras información relevante, devuelve:
+
+{
+    "conocimientos": []
+}
+
+No inventes información ni añadas datos que el usuario no haya proporcionado.
+"""
+
 
 class Agent:
     def __init__(
@@ -51,7 +93,9 @@ class Agent:
         self.memory = Memory()
         self.mensajes: list[dict] = [{"role": "system", "content": _INSTRUCCIONES}]
         # Recuperamos los mensajes de conversaciones anteriores.
-        self.mensajes.extend(self.memory.cargar())
+        # Recuperamos el historial de conversaciones.
+        self.mensajes.extend(self.memory.cargar_conversacion())
+        self.conocimientos = self.memory.cargar_conocimientos()
 
     def preguntar(self, texto: str) -> str:
         """Añade la pregunta del usuario y recorre el bucle hasta una respuesta."""
@@ -103,7 +147,8 @@ class Agent:
         self.mensajes.append({"role": "assistant", "content": aviso})
 
         #  guardamos el historial aunque se alcance el límite.
-        self.memory.guardar(self.mensajes[1:])
+        # self.memory.guardar(self.mensajes[1:])
+        self.memory.guardar_conversacion(self.mensajes[1:])
         return aviso
 
     def _ejecutar(self, llamada) -> str:
@@ -128,4 +173,62 @@ class Agent:
 
         print(f"[TOOL] Resultado: {resultado}\n")
 
-        return resultado
+        return 
+        
+    def identificar_conocimientos(self, mensaje: str) -> list[dict]:
+        """Identifica conocimientos relevantes en un mensaje del usuario."""
+
+        # Enviamos una petición independiente al modelo.
+        respuesta = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": _INSTRUCCIONES_MEMORIA
+                },
+                {
+                    "role": "user",
+                    "content": mensaje
+                }
+            ]
+        )
+
+        # Recuperamos el contenido devuelto por el modelo.
+        contenido = respuesta.choices[0].message.content or ""
+
+        try:
+            # Convertimos el JSON de texto a un diccionario Python.
+            datos = json.loads(contenido)
+
+            conocimientos = datos.get("conocimientos", [])
+
+            # Comprobamos que el resultado tenga la estructura esperada.
+            if not isinstance(conocimientos, list):
+                return []
+
+            resultado = []
+
+            for conocimiento in conocimientos:
+
+                if not isinstance(conocimiento, dict):
+                    continue
+
+                categoria = conocimiento.get("categoria")
+                texto = conocimiento.get("contenido")
+
+                if (
+                    isinstance(categoria, str)
+                    and isinstance(texto, str)
+                    and categoria.strip()
+                    and texto.strip()
+                ):
+                    resultado.append({
+                        "categoria": categoria.strip(),
+                        "contenido": texto.strip()
+                    })
+
+            return resultado
+
+        except json.JSONDecodeError:
+            print("[MEMORIA] El modelo no ha devuelto un JSON válido.")
+            return []

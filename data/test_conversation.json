@@ -1,0 +1,10 @@
+[
+  {
+    "role": "user",
+    "content": "Hola, soy Carlos."
+  },
+  {
+    "role": "assistant",
+    "content": "¡Hola, Carlos!"
+  }
+]

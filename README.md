@@ -493,7 +493,14 @@ salir
         Ahora tenemos dos capas:
         - Memoria temporal: self.mensajes, que mantiene los mensajes durante la ejecución.
         - Memoria persistente: memory.py, que guarda y recupera esos mensajes mediante conversation.json.
-- [ ] Mejorar la gestión de errores.
+- [ ] Memoria de conocimientos.
+        Cómo lo vamos a construir
+            El proceso tendrá cuatro fases:
+            1. Almacenamiento estructurado: crear knowledge.json.
+            2. Extracción: utilizar el LLM para identificar información importante.
+            3. Recuperación: seleccionar los conocimientos relevantes para cada pregunta.
+            4. Integración: incorporar esos conocimientos al contexto del agente.
+            Lo haremos progresivamente, conservando la memoria conversacional que ya funciona.
 - [ ] Incorporar nuevas herramientas.
 - [ ] Añadir validación de argumentos.
 - [ ] Incorporar registro de actividad (logging).

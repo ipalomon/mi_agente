@@ -1,0 +1,12 @@
+[
+  {
+    "categoria": "proyecto",
+    "contenido": "Desarrollo un agente IA en Python.",
+    "fecha": "2026-12-01T17:04:55.173256+01:00"
+  },
+  {
+    "categoria": "proveedor",
+    "contenido": "Utilizo Groq como proveedor LLM.",
+    "fecha": "2026-12-01T17:04:55.191796+01:00"
+  }
+]
