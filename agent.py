@@ -232,3 +232,25 @@ class Agent:
         except json.JSONDecodeError:
             print("[MEMORIA] El modelo no ha devuelto un JSON válido.")
             return []
+
+    def guardar_conocimientos(self, mensaje: str) -> None:
+        """Identifica y almacena los conocimientos de un mensaje."""
+
+        conocimientos = self.identificar_conocimientos(mensaje)
+
+        for conocimiento in conocimientos:
+
+            self.memory.guardar_conocimiento(
+                categoria=conocimiento["categoria"],
+                contenido=conocimiento["contenido"]
+            )
+
+            print(
+                f"[MEMORIA] Conocimiento guardado: "
+                f"{conocimiento['categoria']} - "
+                f"{conocimiento['contenido']}"
+            )
+
+        # Actualizamos los conocimientos cargados en memoria.
+        self.conocimientos = self.memory.cargar_conocimientos()
+        # print(f"[DEBUG] Conocimientos almacenados: {self.conocimientos}")

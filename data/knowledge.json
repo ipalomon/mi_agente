@@ -1,0 +1,17 @@
+[
+  {
+    "categoria": "proyecto",
+    "contenido": "Desarrollo de un agente IA en Python",
+    "fecha": "2026-12-02T11:58:55.053955+01:00"
+  },
+  {
+    "categoria": "tecnologia",
+    "contenido": "Python",
+    "fecha": "2026-12-02T11:58:55.078468+01:00"
+  },
+  {
+    "categoria": "proveedor",
+    "contenido": "Groq como proveedor de LLM",
+    "fecha": "2026-12-02T11:58:55.087290+01:00"
+  }
+]
