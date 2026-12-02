@@ -31,47 +31,85 @@ _INSTRUCCIONES = (
     "Si no hace falta ninguna herramienta, responde directamente."
 )
 
+
 _INSTRUCCIONES_MEMORIA = """
-Analiza el mensaje del usuario e identifica información que pueda ser
-útil para recordar en futuras conversaciones.
+Eres un sistema especializado en identificar conocimientos
+útiles para futuras conversaciones.
 
-Considera relevante:
-- Proyectos que está desarrollando. Categoría: proyecto.
-- Lenguajes de programación y versiones. Categoría: tecnologia.
-- Herramientas, frameworks y librerías. Categoría: herramienta.
-- Proveedores de servicios LLM. Categoría: proveedor.
-- Preferencias estables de trabajo o configuración. Categoría: preferencia.
-- Objetivos y decisiones importantes de sus proyectos. Categoría: objetivo.
+Analiza el mensaje del usuario y extrae únicamente información
+concreta, relevante y potencialmente útil a largo plazo.
 
-Utiliza siempre la categoría más específica posible.
-No utilices la categoría proyecto para información que tenga
-una categoría más específica.
+REGLAS GENERALES:
 
-No consideres relevante:
-- Saludos y conversaciones triviales.
-- Preguntas puntuales.
-- Información temporal que pronto dejará de ser útil.
-- Contraseñas, claves API, credenciales o información sensible.
+1. No guardes saludos, preguntas puntuales ni conversaciones triviales.
+2. No guardes información temporal o que pierda utilidad rápidamente.
+3. No guardes contraseñas, API keys, credenciales ni datos sensibles.
+4. No inventes información ni deduzcas datos que el usuario no haya indicado.
+5. Evita conocimientos demasiado genéricos o poco descriptivos.
+6. No repitas información que ya esté incluida en otro conocimiento.
+7. Conserva los detalles que aporten información nueva y significativa.
 
-Devuelve exclusivamente un JSON válido con esta estructura:
+CRITERIOS POR CATEGORÍA:
+
+- proyecto:
+  Proyectos concretos en los que trabaja el usuario.
+  Incluye su finalidad y tecnología principal cuando sea relevante.
+  Ejemplo: "Desarrollo de un agente IA en Python".
+
+- tecnologia:
+  Lenguajes, versiones y tecnologías utilizadas.
+  Ejemplo: "Python 3.13".
+
+- herramienta:
+  Herramientas, frameworks y librerías utilizadas.
+  Ejemplo: "Cursor como editor de desarrollo".
+
+- proveedor:
+  Proveedores de modelos de lenguaje o servicios de IA.
+  Ejemplo: "Groq como proveedor de LLM".
+
+- preferencia:
+  Preferencias estables expresadas por el usuario.
+
+- objetivo:
+  Objetivos de aprendizaje o decisiones importantes.
+
+REGLAS PARA EVITAR REDUNDANCIAS:
+
+- No conviertas una frase en varios conocimientos si no aporta
+  información independiente.
+- No guardes "Agente IA" si ya puedes expresar el conocimiento
+  de forma más completa como "Desarrollo de un agente IA en Python".
+- No guardes frases conversacionales como
+  "Utilizo Groq como proveedor LLM".
+  Normaliza el conocimiento como "Groq como proveedor de LLM".
+- No guardes una tecnología por separado si no aporta
+  información adicional respecto a un conocimiento existente.
+- Prioriza descripciones concretas frente a palabras aisladas.
+
+FORMATO DE RESPUESTA:
+
+Devuelve exclusivamente un JSON válido, sin explicaciones,
+sin Markdown y sin bloques de código.
+
+La estructura debe ser:
 
 {
     "conocimientos": [
         {
             "categoria": "proyecto",
-            "contenido": "Descripción del conocimiento"
+            "contenido": "Descripción concreta del conocimiento"
         }
     ]
 }
 
-Si no encuentras información relevante, devuelve:
+Si no existe información relevante, devuelve:
 
 {
     "conocimientos": []
 }
-
-No inventes información ni añadas datos que el usuario no haya proporcionado.
 """
+
 
 
 class Agent:
@@ -97,22 +135,72 @@ class Agent:
         self.mensajes.extend(self.memory.cargar_conversacion())
         self.conocimientos = self.memory.cargar_conocimientos()
 
-    def preguntar(self, texto: str) -> str:
-        """Añade la pregunta del usuario y recorre el bucle hasta una respuesta."""
-        self.mensajes.append({"role": "user", "content": texto})
-         # Guardamos el historial sin las instrucciones del sistema.
-        self.memory.guardar(self.mensajes[1:])
-        try:            
-            return self._bucle()
-        except APIError as exc:
-            # La pregunta ya está en el historial; se anota el fallo para
-            # que un turno posterior no crea que el modelo contestó.
-            aviso = f"No se pudo contactar con el modelo: {exc}"
-            self.mensajes.append({"role": "assistant", "content": aviso})
-            #  persistimos también el mensaje de error.
-            self.memory.guardar(self.mensajes[1:])
-            return aviso
 
+
+
+
+   
+    def preguntar(self, texto: str) -> str:
+        """Gestiona la pregunta y utiliza la memoria persistente."""
+
+        # 1. Añadimos el mensaje del usuario al historial.
+        self.mensajes.append({
+            "role": "user",
+            "content": texto
+        })
+
+        # 2. Recuperamos conocimientos relacionados con la consulta.
+        conocimientos = self.recuperar_conocimientos(texto)
+
+        # 3. Creamos una copia temporal del historial.
+        mensajes_originales = self.mensajes
+        mensajes_temporales = self.mensajes.copy()
+
+        # 4. Incorporamos los conocimientos a la copia temporal.
+        if conocimientos:
+            contexto = "\n".join(
+                f"- {conocimiento['categoria']}: "
+                f"{conocimiento['contenido']}"
+                for conocimiento in conocimientos
+            )
+
+            mensajes_temporales.append({
+                "role": "system",
+                "content": (
+                    "Información relevante recuperada de tu memoria:\n"
+                    f"{contexto}\n\n"
+                    "Utiliza esta información cuando sea relevante "
+                    "para responder al usuario."
+                )
+            })
+
+        # 5. Guardamos el historial sin los mensajes temporales.
+        self.memory.guardar_conversacion(self.mensajes[1:])
+
+        # 6. Ejecutamos el ciclo normal del agente.
+        try:
+            self.mensajes = mensajes_temporales
+            respuesta = self._bucle()
+
+        except APIError as exc:
+            respuesta = f"No se pudo contactar con el modelo: {exc}"
+
+        finally:
+            # Restauramos siempre el historial permanente.
+            self.mensajes = mensajes_originales
+
+        # 7. Añadimos la respuesta al historial permanente.
+        self.mensajes.append({
+            "role": "assistant",
+            "content": respuesta
+        })
+
+        # 8. Guardamos la conversación completa.
+        self.memory.guardar_conversacion(self.mensajes[1:])
+
+        return respuesta
+
+  
     def _bucle(self) -> str:
         """Una iteración = una llamada al modelo, más las herramientas que pida."""
         for _ in range(MAX_ITERACIONES):
@@ -146,10 +234,8 @@ class Agent:
         aviso = "Se alcanzó el límite de herramientas sin una respuesta final."
         self.mensajes.append({"role": "assistant", "content": aviso})
 
-        #  guardamos el historial aunque se alcance el límite.
-        # self.memory.guardar(self.mensajes[1:])
-        self.memory.guardar_conversacion(self.mensajes[1:])
         return aviso
+
 
     def _ejecutar(self, llamada) -> str:
         """Traduce una tool_call del modelo en una llamada local."""
@@ -173,7 +259,7 @@ class Agent:
 
         print(f"[TOOL] Resultado: {resultado}\n")
 
-        return 
+        return resultado
         
     def identificar_conocimientos(self, mensaje: str) -> list[dict]:
         """Identifica conocimientos relevantes en un mensaje del usuario."""
@@ -254,3 +340,57 @@ class Agent:
         # Actualizamos los conocimientos cargados en memoria.
         self.conocimientos = self.memory.cargar_conocimientos()
         # print(f"[DEBUG] Conocimientos almacenados: {self.conocimientos}")
+  
+    
+    def recuperar_conocimientos(self, consulta: str) -> list[dict]:
+        """Recupera conocimientos según la intención de la consulta."""
+
+        conocimientos = self.memory.cargar_conocimientos()
+
+        if not conocimientos:
+            return []
+
+        consulta = consulta.lower()
+
+        # Detectamos la categoría que busca el usuario.
+        categorias = {
+            "proyecto": [
+                "proyecto", "desarrollar", "desarrollando", "agente"
+            ],
+            "tecnologia": [
+                "lenguaje", "programacion", "programación",
+                "tecnologia", "tecnología", "python"
+            ],
+            "proveedor": [
+                "proveedor", "llm", "modelo", "groq"
+            ],
+            "herramienta": [
+                "herramienta", "framework", "libreria", "librería"
+            ],
+            "preferencia": [
+                "preferencia", "prefiero"
+            ],
+            "objetivo": [
+                "objetivo", "aprender"
+            ]
+        }
+
+        categoria_buscada = None
+
+        for categoria, terminos in categorias.items():
+            if any(termino in consulta for termino in terminos):
+                categoria_buscada = categoria
+                break
+
+        # Si detectamos una categoría, solo recuperamos esa categoría.
+        if categoria_buscada:
+            return [
+                conocimiento
+                for conocimiento in conocimientos
+                if conocimiento["categoria"].lower() == categoria_buscada
+            ]
+
+        # Si no identificamos la categoría, no devolvemos resultados
+        # para evitar recuperar conocimientos irrelevantes.
+        return []
+

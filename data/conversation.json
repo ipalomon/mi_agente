@@ -1,10 +1,74 @@
 [
   {
     "role": "user",
-    "content": "Tú: Me llamo Carlos y estoy desarrollando un agente en Python."
+    "content": "¿Qué proyecto estoy desarrollando?"
+  },
+  {
+    "role": "assistant",
+    "content": "Según la información disponible, estás trabajando en el **desarrollo de un agente de inteligencia artificial escrito en Python**."
   },
   {
     "role": "user",
-    "content": "Tú: ¿Cómo me llamo y qué estoy desarrollando?"
+    "content": "¿Qué proveedor LLM utilizo?"
+  },
+  {
+    "role": "assistant",
+    "content": "Según la información que tengo, utilizas **Groq** como proveedor del modelo de lenguaje (LLM)."
+  },
+  {
+    "role": "user",
+    "content": "¿Qué lenguaje de programación utilizo?"
+  },
+  {
+    "role": "assistant",
+    "content": "Según la información que tengo, utilizas **Python** como lenguaje de programación."
+  },
+  {
+    "role": "user",
+    "content": "¿Qué hora es?"
+  },
+  {
+    "role": "assistant",
+    "content": "Son las **13:57** (hora de Madrid, zona Europe/Madrid)."
+  },
+  {
+    "role": "user",
+    "content": "¿Qué hora es?"
+  },
+  {
+    "role": "assistant",
+    "content": "Son las **14:04** (hora de Madrid, zona Europe/Madrid)."
+  },
+  {
+    "role": "user",
+    "content": "¿Qué proyecto estoy desarrollando?"
+  },
+  {
+    "role": "assistant",
+    "content": "Estás desarrollando un **agente de inteligencia artificial** programado en **Python**."
+  },
+  {
+    "role": "user",
+    "content": "¿Qué proyecto estoy desarrollando?"
+  },
+  {
+    "role": "assistant",
+    "content": "Estás trabajando en el **desarrollo de un agente de inteligencia artificial en Python**."
+  },
+  {
+    "role": "user",
+    "content": "¿Qué proveedor LLM utilizo?"
+  },
+  {
+    "role": "assistant",
+    "content": "Utilizas **Groq** como proveedor del modelo de lenguaje (LLM)."
+  },
+  {
+    "role": "user",
+    "content": "1. ¿Qué hora es?"
+  },
+  {
+    "role": "assistant",
+    "content": "Son las **16:42** (hora de Madrid, zona Europe/Madrid)."
   }
 ]
