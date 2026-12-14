@@ -22,14 +22,31 @@ from memory import Memory
 # Tope para que una cadena de herramientas no se quede dando vueltas.
 MAX_ITERACIONES = 5
 
+
 _INSTRUCCIONES = (
     "Eres un asistente que responde en español. "
-    "Usa una herramienta solo cuando el dato no esté en la conversación: "
-    "la hora o la fecha de hoy, un cálculo, o información actual de Internet. "
-    "Cuando recibas el resultado, redáctalo para el usuario. "
-    "Si la herramienta devuelve un error, explícalo y no inventes el dato. "
-    "Si no hace falta ninguna herramienta, responde directamente."
+
+    # MODIFICADO: obligamos a utilizar la calculadora.
+    "Siempre que el usuario solicite una operación matemática, "
+    "debes utilizar obligatoriamente la herramienta calcular. "
+    "Esto incluye operaciones sencillas como 2*3, 5+4 o 10/2, "
+    "aunque puedas resolverlas mentalmente. "
+    "No calcules el resultado por tu cuenta. "
+
+    "Utiliza obtener_fecha_hora cuando necesites consultar "
+    "la fecha o la hora actual. "
+
+    "Utiliza buscar_web cuando necesites información actual de Internet. "
+
+    "Cuando recibas el resultado de una herramienta, "
+    "utilízalo para redactar la respuesta al usuario. "
+
+    "Si una herramienta devuelve un error, explícalo "
+    "y no inventes el resultado. "
+
+    "Si no necesitas ninguna herramienta, responde directamente."
 )
+
 
 
 _INSTRUCCIONES_MEMORIA = """

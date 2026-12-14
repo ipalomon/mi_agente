@@ -410,8 +410,7 @@ En `agent.py` se define:
 ```python
 MAX_ITERACIONES = 5
 ```
-
-Este límite evita que el agente permanezca ejecutando herramientas indefinidamente.
+Tope para que una cadena de herramientas no se quede dando vueltas.
 
 ## 11. Ejecutar el proyecto
 
@@ -493,7 +492,7 @@ salir
         Ahora tenemos dos capas:
         - Memoria temporal: self.mensajes, que mantiene los mensajes durante la ejecución.
         - Memoria persistente: memory.py, que guarda y recupera esos mensajes mediante conversation.json.
-- [ ] Memoria de conocimientos.
+- [x] Memoria de conocimientos.
         Cómo lo vamos a construir
             El proceso tendrá cuatro fases:
             1. Almacenamiento estructurado: crear knowledge.json.
@@ -501,6 +500,12 @@ salir
             3. Recuperación: seleccionar los conocimientos relevantes para cada pregunta.
             4. Integración: incorporar esos conocimientos al contexto del agente.
             Lo haremos progresivamente, conservando la memoria conversacional que ya funciona.
+- [ ] Memoria inteligente y recuperación semántica
+        Nivel 1. Hecho Recuperación por palabras clave
+        Nivel 2. Recuperación por intención
+                 Utiliza el LLM para identificar qué información necesita el usuario.
+        Nivel 3. Búsqueda semántica con embeddings
+                 Compara representaciones numéricas de preguntas y conocimientos para encontrar similitudes de significado.
 - [ ] Incorporar nuevas herramientas.
 - [ ] Añadir validación de argumentos.
 - [ ] Incorporar registro de actividad (logging).
