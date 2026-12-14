@@ -153,10 +153,6 @@ class Agent:
         self.conocimientos = self.memory.cargar_conocimientos()
 
 
-
-
-
-   
     def preguntar(self, texto: str) -> str:
         """Gestiona la pregunta y utiliza la memoria persistente."""
 
@@ -410,4 +406,3 @@ class Agent:
         # Si no identificamos la categoría, no devolvemos resultados
         # para evitar recuperar conocimientos irrelevantes.
         return []
-
