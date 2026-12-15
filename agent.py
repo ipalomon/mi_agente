@@ -212,7 +212,6 @@ class Agent:
         self.memory.guardar_conversacion(self.mensajes[1:])
 
         return respuesta
-
   
     def _bucle(self) -> str:
         """Una iteración = una llamada al modelo, más las herramientas que pida."""
@@ -248,7 +247,6 @@ class Agent:
         self.mensajes.append({"role": "assistant", "content": aviso})
 
         return aviso
-
 
     def _ejecutar(self, llamada) -> str:
         """Traduce una tool_call del modelo en una llamada local."""
@@ -353,7 +351,6 @@ class Agent:
         # Actualizamos los conocimientos cargados en memoria.
         self.conocimientos = self.memory.cargar_conocimientos()
         # print(f"[DEBUG] Conocimientos almacenados: {self.conocimientos}")
-  
     
     def recuperar_conocimientos(self, consulta: str) -> list[dict]:
         """Recupera conocimientos según la intención de la consulta."""
@@ -363,46 +360,95 @@ class Agent:
         if not conocimientos:
             return []
 
-        consulta = consulta.lower()
+        categoria_buscada = self.identificar_intencion(consulta)
 
-        # Detectamos la categoría que busca el usuario.
-        categorias = {
-            "proyecto": [
-                "proyecto", "desarrollar", "desarrollando", "agente"
-            ],
-            "tecnologia": [
-                "lenguaje", "programacion", "programación",
-                "tecnologia", "tecnología", "python"
-            ],
-            "proveedor": [
-                "proveedor", "llm", "modelo", "groq"
-            ],
-            "herramienta": [
-                "herramienta", "framework", "libreria", "librería"
-            ],
-            "preferencia": [
-                "preferencia", "prefiero"
-            ],
-            "objetivo": [
-                "objetivo", "aprender"
+        if categoria_buscada not in {
+            "proyecto",
+            "tecnologia",
+            "proveedor",
+            "herramienta",
+            "preferencia",
+            "objetivo"
+        }:
+            print(f"[MEMORIA] Intención: {categoria_buscada}")
+            return []
+
+        # Recuperamos los conocimientos de esa categoría.
+        return [
+            conocimiento
+            for conocimiento in conocimientos
+            if isinstance(conocimiento.get("categoria"), str)
+            and conocimiento["categoria"].strip().lower() == categoria_buscada
+        ]
+   
+    def identificar_intencion(self, consulta: str) -> str:
+        """Identifica qué categoría de conocimiento necesita el usuario."""
+
+        instrucciones = """
+        Analiza la pregunta del usuario e identifica qué categoría
+        de conocimiento está buscando.
+
+        Categorías permitidas:
+
+        - proyecto
+        - tecnologia
+        - proveedor
+        - herramienta
+        - preferencia
+        - objetivo
+
+        Si la pregunta no corresponde a ninguna categoría,
+        devuelve "ninguna".
+
+        No utilices bloques Markdown ni delimitadores de código.
+
+        Devuelve exclusivamente un JSON válido:
+
+        {"categoria": "proyecto"}
+
+        No inventes categorías ni devuelvas explicaciones.
+        """
+
+        respuesta = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": instrucciones},
+                {"role": "user", "content": consulta}
             ]
-        }
+        )
 
-        categoria_buscada = None
+        contenido = respuesta.choices[0].message.content or ""
 
-        for categoria, terminos in categorias.items():
-            if any(termino in consulta for termino in terminos):
-                categoria_buscada = categoria
-                break
+        try:
+            datos = json.loads(contenido)
 
-        # Si detectamos una categoría, solo recuperamos esa categoría.
-        if categoria_buscada:
-            return [
-                conocimiento
-                for conocimiento in conocimientos
-                if conocimiento["categoria"].lower() == categoria_buscada
-            ]
+            if not isinstance(datos, dict):
+                return "respuesta_invalida"
 
-        # Si no identificamos la categoría, no devolvemos resultados
-        # para evitar recuperar conocimientos irrelevantes.
-        return []
+            categoria = datos.get("categoria")
+
+            if not isinstance(categoria, str):
+                return "respuesta_invalida"
+
+            categoria = categoria.strip().lower()
+
+            categorias_validas = {
+                "proyecto",
+                "tecnologia",
+                "proveedor",
+                "herramienta",
+                "preferencia",
+                "objetivo"
+            }
+
+            if categoria == "ninguna":
+                return "ninguna"
+
+            if categoria not in categorias_validas:
+                return "respuesta_invalida"
+
+            return categoria
+
+        except json.JSONDecodeError:
+            print("[MEMORIA] El modelo no ha devuelto un JSON válido.")
+            return "json_invalido"

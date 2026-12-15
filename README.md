@@ -500,10 +500,52 @@ salir
             3. Recuperación: seleccionar los conocimientos relevantes para cada pregunta.
             4. Integración: incorporar esos conocimientos al contexto del agente.
             Lo haremos progresivamente, conservando la memoria conversacional que ya funciona.
-- [ ] Memoria inteligente y recuperación semántica
+- [] Memoria inteligente y recuperación semántica
         Nivel 1. Hecho Recuperación por palabras clave
         Nivel 2. Recuperación por intención
                  Utiliza el LLM para identificar qué información necesita el usuario.
+                 preguntar()
+                        |
+                        v
+                    recuperar_conocimientos()
+                        |
+                        v
+                    identificar_intencion()
+                        |
+                        v
+                    Groq interpreta la pregunta
+                        |
+                        v
+                    Devuelve una categoría
+                        |
+                        v
+                    Python busca en knowledge.json 
+                    De esta forma usando la memoria evitamos que el modelo invente.
+
+                    Pregunta del usuario
+                            |
+                            v
+                    recuperar_conocimientos()
+                            |
+                            v
+                    identificar_intencion()
+                            |
+                            v
+                    Groq devuelve una categoría
+                            |
+                            v
+                    Python valida la categoría
+                            |
+                            v
+                    Busca en knowledge.json
+                            |
+                            v
+                    Devuelve los conocimientos
+
+                1. Sustituir la búsqueda basada exclusivamente en palabras clave por una clasificación de intención mediante el LLM.
+                2. Identificar las categorías de conocimiento que necesita cada consulta.
+                3. Distinguir entre categorías válidas y la categoría ninguna.
+                4. Mantener el funcionamiento de las herramientas cuando no hay conocimientos que recuperar.
         Nivel 3. Búsqueda semántica con embeddings
                  Compara representaciones numéricas de preguntas y conocimientos para encontrar similitudes de significado.
 - [ ] Incorporar nuevas herramientas.
