@@ -541,13 +541,46 @@ salir
                             |
                             v
                     Devuelve los conocimientos
-
+                    Podemos empezar almacenando los vectores en JSON, sin incorporar todavía una base de datos vectorial.
                 1. Sustituir la búsqueda basada exclusivamente en palabras clave por una clasificación de intención mediante el LLM.
                 2. Identificar las categorías de conocimiento que necesita cada consulta.
                 3. Distinguir entre categorías válidas y la categoría ninguna.
                 4. Mantener el funcionamiento de las herramientas cuando no hay conocimientos que recuperar.
         Nivel 3. Búsqueda semántica con embeddings
                  Compara representaciones numéricas de preguntas y conocimientos para encontrar similitudes de significado.
+                 Pregunta del usuario
+                    a) Convertimos la pregunta en un vector numérico (embedding)
+                    b) Comparamos su significado con los conocimientos almacenados
+                    c) Recuperamos los conocimientos más relevantes
+                Utilizar sentence-transformers con un modelo de embeddings ejecutado localmente.
+                Ventajas:
+                - No necesitas créditos de OpenAI.
+                - No necesitas utilizar Groq para generar embeddings.
+                - Los vectores se calculan en tu propio equipo.
+                - Podemos mantener Groq como proveedor del LLM.
+                3.1 Metodo por similitud semantica: Ordena los conocimientos según su parecido en la consulta.
+                3.2 Metodo poir intención: Identifica la categoría que busca el usuario
+                3.3 Metodo híbrido: Los dos
+
+                La arquitectura de memoria ya dispone de tres niveles:
+                    Nivel 1. Recuperación por intención
+                    Implementado
+                    identificar_intencion()
+
+                    Identifica la categoría que busca el usuario.
+
+                    Nivel 2. Recuperación semántica
+                    Implementado
+                    buscar_conocimientos_semanticos()
+
+                    Compara vectores mediante similitud coseno.
+
+                    Nivel 3. Recuperación híbrida
+                    Implementado y probado
+                    buscar_conocimientos_hibridos()
+
+                    Combina categorías y similitud para ordenar los resultados.
+
 - [ ] Incorporar nuevas herramientas.
 - [ ] Añadir validación de argumentos.
 - [ ] Incorporar registro de actividad (logging).

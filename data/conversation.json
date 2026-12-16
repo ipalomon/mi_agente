@@ -1,74 +1,26 @@
 [
   {
     "role": "user",
-    "content": "¿Qué proyecto estoy desarrollando?"
+    "content": "¿Qué lenguaje de programación estoy utilizando?"
   },
   {
     "role": "assistant",
-    "content": "Según la información disponible, estás trabajando en el **desarrollo de un agente de inteligencia artificial escrito en Python**."
+    "content": "Según la información que tengo, el lenguaje de programación que estás utilizando es **Python**."
   },
   {
     "role": "user",
-    "content": "¿Qué proveedor LLM utilizo?"
+    "content": "¿En qué estoy trabajando actualmente?"
   },
   {
     "role": "assistant",
-    "content": "Según la información que tengo, utilizas **Groq** como proveedor del modelo de lenguaje (LLM)."
+    "content": "Según la información disponible, actualmente estás trabajando en el **desarrollo de un agente de IA escrito en Python**."
   },
   {
     "role": "user",
-    "content": "¿Qué lenguaje de programación utilizo?"
+    "content": "¿Qué quiero aprender para mejorar la memoria de mi agente?"
   },
   {
     "role": "assistant",
-    "content": "Según la información que tengo, utilizas **Python** como lenguaje de programación."
-  },
-  {
-    "role": "user",
-    "content": "¿Qué hora es?"
-  },
-  {
-    "role": "assistant",
-    "content": "Son las **13:57** (hora de Madrid, zona Europe/Madrid)."
-  },
-  {
-    "role": "user",
-    "content": "¿Qué hora es?"
-  },
-  {
-    "role": "assistant",
-    "content": "Son las **14:04** (hora de Madrid, zona Europe/Madrid)."
-  },
-  {
-    "role": "user",
-    "content": "¿Qué proyecto estoy desarrollando?"
-  },
-  {
-    "role": "assistant",
-    "content": "Estás desarrollando un **agente de inteligencia artificial** programado en **Python**."
-  },
-  {
-    "role": "user",
-    "content": "¿Qué proyecto estoy desarrollando?"
-  },
-  {
-    "role": "assistant",
-    "content": "Estás trabajando en el **desarrollo de un agente de inteligencia artificial en Python**."
-  },
-  {
-    "role": "user",
-    "content": "¿Qué proveedor LLM utilizo?"
-  },
-  {
-    "role": "assistant",
-    "content": "Utilizas **Groq** como proveedor del modelo de lenguaje (LLM)."
-  },
-  {
-    "role": "user",
-    "content": "1. ¿Qué hora es?"
-  },
-  {
-    "role": "assistant",
-    "content": "Son las **16:42** (hora de Madrid, zona Europe/Madrid)."
+    "content": "Para mejorar la memoria de tu agente, **quieres aprender a utilizar embeddings**. Los embeddings te permitirán representar información de forma vectorial y realizar búsquedas semánticas eficientes, lo que facilita que tu agente recuerde y recupere datos relevantes de manera más precisa."
   }
 ]

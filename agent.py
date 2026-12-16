@@ -147,11 +147,9 @@ class Agent:
         self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         self.memory = Memory()
         self.mensajes: list[dict] = [{"role": "system", "content": _INSTRUCCIONES}]
-        # Recuperamos los mensajes de conversaciones anteriores.
-        # Recuperamos el historial de conversaciones.
-        self.mensajes.extend(self.memory.cargar_conversacion())
+        
+        # Cargamos los conocimientos persistentes.
         self.conocimientos = self.memory.cargar_conocimientos()
-
 
     def preguntar(self, texto: str) -> str:
         """Gestiona la pregunta y utiliza la memoria persistente."""
@@ -162,14 +160,38 @@ class Agent:
             "content": texto
         })
 
-        # 2. Recuperamos conocimientos relacionados con la consulta.
-        conocimientos = self.recuperar_conocimientos(texto)
+        # 2. Identificamos nuevos conocimientos en el mensaje.
+        nuevos_conocimientos = self.identificar_conocimientos(texto)
 
-        # 3. Creamos una copia temporal del historial.
+        # 3. Guardamos los conocimientos identificados.
+        for conocimiento in nuevos_conocimientos:
+            self.memory.guardar_conocimiento(
+                categoria=conocimiento["categoria"],
+                contenido=conocimiento["contenido"]
+            )
+
+        # 4. Identificamos la intención de la consulta.
+        categoria = self.identificar_intencion(texto)
+
+        # 5. Recuperamos conocimientos mediante búsqueda híbrida.
+        conocimientos = []
+
+        if categoria not in {
+            "respuesta_invalida",
+            "json_invalido",
+            "ninguna"
+        }:
+            conocimientos = self.memory.buscar_conocimientos_hibridos(
+                consulta=texto,
+                categoria=categoria,
+                limite=1
+            )
+
+        # 6. Creamos una copia temporal del historial.
         mensajes_originales = self.mensajes
         mensajes_temporales = self.mensajes.copy()
 
-        # 4. Incorporamos los conocimientos a la copia temporal.
+        # 7. Incorporamos los conocimientos a la copia temporal.
         if conocimientos:
             contexto = "\n".join(
                 f"- {conocimiento['categoria']}: "
@@ -177,24 +199,25 @@ class Agent:
                 for conocimiento in conocimientos
             )
 
-            mensajes_temporales.append({
+            # En lugar de añadir el contexto al final, lo insertamos en la posición 1
+            mensajes_temporales.insert(1, {
                 "role": "system",
                 "content": (
                     "Información relevante recuperada de tu memoria:\n"
                     f"{contexto}\n\n"
-                    "Utiliza esta información cuando sea relevante "
-                    "para responder al usuario."
+                    "Utiliza esta información únicamente cuando "
+                    "sea relevante para responder al usuario."
                 )
             })
 
-        # 5. Guardamos el historial sin los mensajes temporales.
+        # 8. Guardamos el historial sin los mensajes temporales.
         self.memory.guardar_conversacion(self.mensajes[1:])
 
-        # 6. Ejecutamos el ciclo normal del agente.
+        # 9. Ejecutamos el ciclo normal del agente.
         try:
             self.mensajes = mensajes_temporales
             respuesta = self._bucle()
-
+            print("[DEBUG] Respuesta recibida:", repr(respuesta))
         except APIError as exc:
             respuesta = f"No se pudo contactar con el modelo: {exc}"
 
@@ -202,20 +225,26 @@ class Agent:
             # Restauramos siempre el historial permanente.
             self.mensajes = mensajes_originales
 
-        # 7. Añadimos la respuesta al historial permanente.
+        # 10. Añadimos la respuesta al historial permanente.
         self.mensajes.append({
             "role": "assistant",
             "content": respuesta
         })
 
-        # 8. Guardamos la conversación completa.
+        # 11. Guardamos la conversación completa.
         self.memory.guardar_conversacion(self.mensajes[1:])
 
         return respuesta
+
   
     def _bucle(self) -> str:
         """Una iteración = una llamada al modelo, más las herramientas que pida."""
         for _ in range(MAX_ITERACIONES):
+            print("\n[DEBUG] Mensajes enviados al modelo:")
+
+            for mensaje in self.mensajes:
+                print(mensaje)
+
             respuesta = self.client.chat.completions.create(
                 model=self.model,
                 messages=self.mensajes,
@@ -223,6 +252,9 @@ class Agent:
                 tool_choice="auto",
             )
             mensaje = respuesta.choices[0].message
+
+            print("[DEBUG] Tool calls:", mensaje.tool_calls)
+            print("[DEBUG] Contenido:", repr(mensaje.content))
 
             # Sin tool_calls el modelo ya tiene la respuesta final.
             if not mensaje.tool_calls:
