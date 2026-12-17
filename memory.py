@@ -253,13 +253,15 @@ class Memory:
             for resultado in resultados_filtrados
         )
 
-        # 4. Si no queda ninguno, recuperamos el mejor de esa categoría.
+        # 4. Si no queda ninguno, recuperamos el mejor
+        # de esa categoría, siempre que supere el mínimo.
         if not existe_categoria:
 
             conocimientos_categoria = [
                 resultado
                 for resultado in resultados
                 if resultado["coincide_categoria"]
+                and resultado["similitud"] >= 0.05
             ]
 
             if conocimientos_categoria:
@@ -280,3 +282,41 @@ class Memory:
         )
 
         return resultados_filtrados[:limite]
+
+    def buscar_conocimientos_por_categorias(
+        self,
+        consulta: str,
+        categorias: list[str],
+        limite_por_categoria: int = 1,
+        umbral: float = 0.20
+    ) -> list[dict]:
+        """Recupera conocimientos para varias categorías."""
+
+        if not consulta.strip() or not categorias:
+            return []
+
+        resultados = []
+
+        for categoria in categorias:
+
+            conocimientos = self.buscar_conocimientos_hibridos(
+                consulta=consulta,
+                categoria=categoria,
+                limite=limite_por_categoria,
+                umbral=umbral
+            )
+
+            for conocimiento in conocimientos:
+
+                # Evitamos recuperar el mismo conocimiento dos veces.
+                duplicado = any(
+                    resultado["categoria"] == conocimiento["categoria"]
+                    and resultado["contenido"] == conocimiento["contenido"]
+                    for resultado in resultados
+                )
+
+                if not duplicado:
+                    resultados.append(conocimiento)
+
+        return resultados
+

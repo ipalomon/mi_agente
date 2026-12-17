@@ -2,3 +2,4 @@ openai
 python-dotenv
 ddgs
 tzdata
+sentence-transformers

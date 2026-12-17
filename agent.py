@@ -151,6 +151,7 @@ class Agent:
         # Cargamos los conocimientos persistentes.
         self.conocimientos = self.memory.cargar_conocimientos()
 
+
     def preguntar(self, texto: str) -> str:
         """Gestiona la pregunta y utiliza la memoria persistente."""
 
@@ -170,22 +171,24 @@ class Agent:
                 contenido=conocimiento["contenido"]
             )
 
-        # 4. Identificamos la intención de la consulta.
-        categoria = self.identificar_intencion(texto)
+        # 4. Identificamos las categorías necesarias.
+        resultado = self.identificar_intencion(texto)
 
-        # 5. Recuperamos conocimientos mediante búsqueda híbrida.
+        # 5. Recuperamos conocimientos de todas las categorías.
         conocimientos = []
 
-        if categoria not in {
-            "respuesta_invalida",
-            "json_invalido",
-            "ninguna"
-        }:
-            conocimientos = self.memory.buscar_conocimientos_hibridos(
+        if resultado["estado"] == "ok":
+            categorias = resultado["categorias"]
+
+            conocimientos = self.memory.buscar_conocimientos_por_categorias(
                 consulta=texto,
-                categoria=categoria,
-                limite=1
+                categorias=categorias,
+                limite_por_categoria=1,
+                umbral=0.20
             )
+
+        print("[DEBUG] Categorías identificadas:", resultado)
+        print("[DEBUG] Conocimientos recuperados:", conocimientos)
 
         # 6. Creamos una copia temporal del historial.
         mensajes_originales = self.mensajes
@@ -199,7 +202,6 @@ class Agent:
                 for conocimiento in conocimientos
             )
 
-            # En lugar de añadir el contexto al final, lo insertamos en la posición 1
             mensajes_temporales.insert(1, {
                 "role": "system",
                 "content": (
@@ -218,6 +220,7 @@ class Agent:
             self.mensajes = mensajes_temporales
             respuesta = self._bucle()
             print("[DEBUG] Respuesta recibida:", repr(respuesta))
+
         except APIError as exc:
             respuesta = f"No se pudo contactar con el modelo: {exc}"
 
@@ -413,12 +416,18 @@ class Agent:
             and conocimiento["categoria"].strip().lower() == categoria_buscada
         ]
    
-    def identificar_intencion(self, consulta: str) -> str:
-        """Identifica qué categoría de conocimiento necesita el usuario."""
-
+    def identificar_intencion(self, consulta: str) -> dict:
+        """Identifica las categorías de conocimiento necesarias."""
+       
         instrucciones = """
-        Analiza la pregunta del usuario e identifica qué categoría
-        de conocimiento está buscando.
+        Analiza la pregunta del usuario y determina qué categorías de
+        información almacenada en su memoria necesita recuperar para responder.
+
+        IMPORTANTE:
+
+        No debes clasificar el tema general de la pregunta.
+        Debes identificar exclusivamente si necesita información
+        previamente almacenada sobre el usuario.
 
         Categorías permitidas:
 
@@ -429,15 +438,69 @@ class Agent:
         - preferencia
         - objetivo
 
-        Si la pregunta no corresponde a ninguna categoría,
-        devuelve "ninguna".
+        Puedes seleccionar una o varias categorías.
+
+        CRITERIOS:
+
+        1. Selecciona una categoría cuando la respuesta dependa
+        de información almacenada sobre el usuario.
+
+        2. No selecciones categorías por una simple relación temática.
+
+        3. Las preguntas generales sobre cualquier materia no necesitan
+        recuperar la memoria del usuario.
+
+        4. Si el usuario pregunta por su propio proyecto, tecnologías
+        utilizadas, proveedores, herramientas, preferencias u objetivos,
+        selecciona las categorías correspondientes.
+
+        5. Si la pregunta relaciona explícitamente varias áreas de
+        información almacenada, selecciona todas las necesarias.
+
+        6. Si puedes responder sin consultar información almacenada
+        sobre el usuario, devuelve una lista vacía.
+
+        EJEMPLOS:
+
+        Pregunta: ¿Qué lenguaje de programación estoy utilizando?
+        Respuesta: {"categorias": ["tecnologia"]}
+
+        Pregunta: ¿Cuál es mi proyecto?
+        Respuesta: {"categorias": ["proyecto"]}
+
+        Pregunta: ¿Qué empresa proporciona mi modelo de lenguaje?
+        Respuesta: {"categorias": ["proveedor"]}
+
+        Pregunta: ¿Cómo se relacionan mi proyecto, Python y Groq?
+        Respuesta: {"categorias": ["proyecto", "tecnologia", "proveedor"]}
+
+        Pregunta: ¿Qué presupuesto necesito para construir una casa?
+        Respuesta: {"categorias": []}
+
+        Pregunta: ¿Cómo se construye una casa?
+        Respuesta: {"categorias": []}
+
+        Pregunta: ¿Qué herramientas puedo utilizar para desarrollar
+        un agente de inteligencia artificial?
+        Respuesta: {"categorias": []}
+
+        Pregunta: ¿Qué herramientas estoy utilizando actualmente
+        en mi agente?
+        Respuesta: {"categorias": ["herramienta"]}
+
+        Pregunta: ¿Qué quiero aprender para mejorar la memoria de mi agente?
+        Respuesta: {"categorias": ["objetivo"]}
+
+        Pregunta: ¿Qué hora es?
+        Respuesta: {"categorias": []}
+
+        FORMATO DE RESPUESTA:
+
+        Devuelve exclusivamente un JSON válido con esta estructura:
+
+        {"categorias": ["proyecto", "tecnologia"]}
 
         No utilices bloques Markdown ni delimitadores de código.
-
-        Devuelve exclusivamente un JSON válido:
-
-        {"categoria": "proyecto"}
-
         No inventes categorías ni devuelvas explicaciones.
         """
 
@@ -455,14 +518,18 @@ class Agent:
             datos = json.loads(contenido)
 
             if not isinstance(datos, dict):
-                return "respuesta_invalida"
+                return {
+                    "estado": "respuesta_invalida",
+                    "categorias": []
+                }
 
-            categoria = datos.get("categoria")
+            categorias = datos.get("categorias")
 
-            if not isinstance(categoria, str):
-                return "respuesta_invalida"
-
-            categoria = categoria.strip().lower()
+            if not isinstance(categorias, list):
+                return {
+                    "estado": "respuesta_invalida",
+                    "categorias": []
+                }
 
             categorias_validas = {
                 "proyecto",
@@ -473,14 +540,41 @@ class Agent:
                 "objetivo"
             }
 
-            if categoria == "ninguna":
-                return "ninguna"
+            categorias_normalizadas = []
 
-            if categoria not in categorias_validas:
-                return "respuesta_invalida"
+            for categoria in categorias:
+                if not isinstance(categoria, str):
+                    return {
+                        "estado": "respuesta_invalida",
+                        "categorias": []
+                    }
 
-            return categoria
+                categoria = categoria.strip().lower()
+
+                if categoria not in categorias_validas:
+                    return {
+                        "estado": "respuesta_invalida",
+                        "categorias": []
+                    }
+
+                if categoria not in categorias_normalizadas:
+                    categorias_normalizadas.append(categoria)
+
+            if not categorias_normalizadas:
+                return {
+                    "estado": "ninguna",
+                    "categorias": []
+                }
+
+            return {
+                "estado": "ok",
+                "categorias": categorias_normalizadas
+            }
 
         except json.JSONDecodeError:
             print("[MEMORIA] El modelo no ha devuelto un JSON válido.")
-            return "json_invalido"
+
+            return {
+                "estado": "json_invalido",
+                "categorias": []
+            }

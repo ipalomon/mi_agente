@@ -6,6 +6,7 @@ from agent import Agent
 memory = Memory()
 agent = Agent()
 
+"""
 consultas = [
     "¿En qué estoy trabajando actualmente?",
     "¿Cuál es mi proyecto?",
@@ -13,6 +14,12 @@ consultas = [
     "¿Qué lenguaje de programación estoy utilizando?",
     "¿Qué empresa proporciona mi modelo de lenguaje?",
     "¿Qué quiero aprender para mejorar la memoria de mi agente?"
+]
+"""
+
+consultas = [
+    "¿Qué quiero aprender para mejorar la memoria de mi agente?",
+    "¿Cómo se relacionan mi proyecto, Python y Groq?"
 ]
 
 for consulta in consultas:
@@ -22,17 +29,32 @@ for consulta in consultas:
     print("=" * 60)
 
     # Identificamos la intención de la consulta.
-    categoria = agent.identificar_intencion(consulta)
+    resultado = agent.identificar_intencion(consulta)
 
-    print(f"Categoría identificada: {categoria}")
+    print("Categorías identificadas:", resultado)
 
-    if categoria in {
-        "respuesta_invalida",
-        "json_invalido",
-        "ninguna"
-    }:
-        print("No se puede realizar la recuperación híbrida.")
+    if resultado["estado"] != "ok":
+        print("No se recuperan conocimientos:", resultado["estado"])
         continue
+
+    categorias = resultado["categorias"]
+
+    for categoria in categorias:
+        conocimientos = agent.memory.buscar_conocimientos_hibridos(
+            consulta=consulta,
+            categoria=categoria,
+            limite=1,
+            umbral=0.20
+        )
+
+        print(f"\nCategoría: {categoria}")
+        print("Conocimientos recuperados:")
+
+        for conocimiento in conocimientos:
+            print(
+                f"- {conocimiento['contenido']} "
+                f"(similitud: {conocimiento['similitud']:.4f})"
+            )
 
     resultados = memory.buscar_conocimientos_hibridos(
         consulta=consulta,
