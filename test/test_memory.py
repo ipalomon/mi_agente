@@ -2,15 +2,21 @@
 """Pruebas del sistema de memoria persistente."""
 
 import json
+import sys
 from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 from memory import Memory
 
 
 # Utilizamos archivos independientes para no modificar
 # las conversaciones ni los conocimientos reales del agente.
 memoria = Memory(
-    archivo="data/test_conversation.json",
-    archivo_conocimientos="data/test_knowledge.json"
+    archivo=str(ROOT_DIR / "data" / "test_conversation.json"),
+    archivo_conocimientos=str(ROOT_DIR / "data" / "test_knowledge.json")
 )
 
 
@@ -71,8 +77,8 @@ def test_evitar_duplicados():
 def test_archivos_json():
     print("\nTEST 4: Comprobación de archivos")
 
-    archivo_conversacion = Path("data/test_conversation.json")
-    archivo_conocimientos = Path("data/test_knowledge.json")
+    archivo_conversacion = ROOT_DIR / "data" / "test_conversation.json"
+    archivo_conocimientos = ROOT_DIR / "data" / "test_knowledge.json"
 
     assert archivo_conversacion.exists()
     assert archivo_conocimientos.exists()
@@ -91,8 +97,8 @@ def test_archivo_inexistente():
     print("\nTEST 5: Archivo inexistente")
 
     memoria_vacia = Memory(
-        archivo="data/no_existe.json",
-        archivo_conocimientos="data/no_existe_knowledge.json"
+        archivo=str(ROOT_DIR / "data" / "no_existe.json"),
+        archivo_conocimientos=str(ROOT_DIR / "data" / "no_existe_knowledge.json")
     )
 
     assert memoria_vacia.cargar_conversacion() == []
