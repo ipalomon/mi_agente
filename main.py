@@ -15,22 +15,22 @@ def main() -> None:
         print("Falta GROQ_API_KEY. Copia .env.example a .env y escribe tu clave.")
         sys.exit(1)
 
-    agente = Agent()
+    agent = Agent()
     print("Agente listo. Escribe 'salir' para terminar.")
 
     while True:
         try:
-            texto = input("Tú: ").strip()
+            text = input("Tú: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             break
 
-        if not texto:
+        if not text:
             continue
-        if texto.lower() in {"salir", "exit", "quit"}:
+        if text.lower() in {"salir", "exit", "quit"}:
             break
 
-        print("Agente:", agente.preguntar(texto))
+        print("Agente:", agent.ask(text))
 
 
 if __name__ == "__main__":

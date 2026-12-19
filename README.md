@@ -87,9 +87,9 @@ Contiene la clase `Agent`, que gestiona:
 - El envío de mensajes al LLM.
 - La recepción de solicitudes de herramientas.
 - La ejecución de herramientas.
-- El ciclo de razonamiento y respuesta (`_bucle()`).
+- El ciclo de razonamiento y respuesta (`_loop()`).
 - El control de errores y el límite de iteraciones.
-- La recuperación de conocimientos antes de responder (`preguntar()`).
+- La recuperación de conocimientos antes de responder (`ask()`).
 
 **memory.py**
 
@@ -108,7 +108,7 @@ Contiene las herramientas disponibles para el agente:
 - Calculadora.
 - Búsqueda en Internet.
 
-También contiene el catálogo `OPENAI_TOOLS` y la función `ejecutar_herramienta()`.
+También contiene el catálogo `OPENAI_TOOLS` y la función `execute_tool()`.
 
 **.env**
 
@@ -250,7 +250,10 @@ Utilizamos el SDK de OpenAI para comunicarnos con Groq.
 ```python
 from openai import OpenAI
 
-client = OpenAI(api_key=os.getenv("GROQ_API_KEY"), base_url=os.getenv("GROQ_BASE_URL"))
+client = OpenAI(
+    api_key=os.getenv("GROQ_API_KEY"),
+    base_url=os.getenv("GROQ_BASE_URL")
+)
 ```
 
 Aunque utilizamos la biblioteca `openai`, las peticiones se dirigen al servidor de Groq gracias a `base_url`.
@@ -264,7 +267,10 @@ openai/gpt-oss-120b
 La API utilizada es Chat Completions.
 
 ```python
-respuesta = client.chat.completions.create(model=model, messages=mensajes)
+respuesta = client.chat.completions.create(
+    model=model,
+    messages=mensajes
+)
 ```
 
 ## 8. Herramientas disponibles (Tools)
@@ -273,13 +279,13 @@ El agente dispone de tres herramientas.
 
 ### 8.1. Fecha y hora
 
-Herramienta: `fecha_hora`
+Herramienta: `get_datetime`
 
-Devuelve la fecha y la hora, con soporte de zonas horarias mediante `ZoneInfo` (por ejemplo, `Europe/Madrid`). En Windows requiere el paquete `tzdata`.
+Devuelve la fecha y la hora, con soporte de zonas horarias mediante `ZoneInfo` (parámetro opcional `timezone`, por ejemplo `Europe/Madrid`). En Windows requiere el paquete `tzdata`.
 
 ### 8.2. Calculadora
 
-Herramienta: `calcular`
+Herramienta: `calculate`
 
 Evalúa expresiones matemáticas mediante un árbol AST y una lista permitida de operaciones. **No utiliza `eval`**, por lo que no ejecuta código arbitrario.
 
@@ -291,7 +297,7 @@ Ejemplo de consulta al agente:
 
 ### 8.3. Búsqueda web
 
-Herramienta: `buscar_web`
+Herramienta: `search_web`
 
 Utiliza `ddgs` para buscar información en Internet.
 
@@ -315,20 +321,22 @@ Son funciones reales que ejecutan las operaciones.
 
 Describe las herramientas al modelo para que pueda decidir cuándo utilizarlas y qué argumentos necesita. El modelo las selecciona con `tools=OPENAI_TOOLS` y `tool_choice="auto"`.
 
-Estructura de una entrada del catálogo (ejemplo ilustrativo; los nombres exactos de los parámetros están en `tools.py`):
+Estructura de una entrada del catálogo (versión simplificada; el catálogo completo está en `tools.py`):
 
 ```python
 {
     "type": "function",
     "function": {
-        "name": "calcular",
+        "name": "calculate",
         "description": "Evalúa una expresión matemática.",
         "parameters": {
             "type": "object",
-            "properties": {"expresion": {"type": "string"}},
-            "required": ["expresion"],
-        },
-    },
+            "properties": {
+                "expression": {"type": "string"}
+            },
+            "required": ["expression"]
+        }
+    }
 }
 ```
 
@@ -358,7 +366,7 @@ El catálogo informa al modelo, pero no ejecuta las funciones. La ejecución rea
                          |                  |
                          |            tool_calls
                          |                  |
-                         |        ejecutar_herramienta()
+                         |        execute_tool()
                          |                  |
                          |         role=tool -> volver al LLM
                          |                  |
@@ -372,7 +380,7 @@ El catálogo informa al modelo, pero no ejecuta las funciones. La ejecución rea
 En `agent.py` se define:
 
 ```python
-MAX_ITERACIONES = 5
+MAX_ITERATIONS = 5
 ```
 
 Es un tope para que una cadena de herramientas no se quede dando vueltas. Además:
@@ -393,25 +401,25 @@ El agente separa el historial de la sesión de los conocimientos que aprende.
 
 ### 11.1. Almacenamiento de conocimientos
 
-`identificar_conocimientos()` usa el modelo para extraer información relevante y asignarle una categoría. `guardar_conocimiento()` evita duplicados y genera el embedding.
+`identify_knowledge()` usa el modelo para extraer información relevante y asignarle una categoría. `save_knowledge_item()` evita duplicados y genera el embedding.
 
-Categorías permitidas: `proyecto`, `tecnologia`, `proveedor`, `herramienta`, `preferencia` y `objetivo`.
+Categorías permitidas (valores de datos, se mantienen en español): `proyecto`, `tecnologia`, `proveedor`, `herramienta`, `preferencia` y `objetivo`.
 
 ### 11.2. Recuperación por intención
 
-`identificar_intencion()` pide al LLM un JSON con las categorías de memoria que necesita la pregunta. Valida estructura, tipos y nombres, y devuelve uno de estos estados: `ok`, `ninguna`, `respuesta_invalida` o `json_invalido`. Si la pregunta no necesita memoria, no se recupera nada.
+`identify_intent()` pide al LLM un JSON con las categorías de memoria que necesita la pregunta. Valida estructura, tipos y nombres, y devuelve un diccionario con `status` (`ok`, `none`, `invalid_response` o `invalid_json`) y `categories`. Si la pregunta no necesita memoria, no se recupera nada.
 
 ### 11.3. Recuperación semántica y híbrida
 
-- `buscar_conocimientos_semanticos()` compara vectores mediante similitud coseno.
-- `buscar_conocimientos_hibridos()` combina categoría y similitud: solo devuelve conocimientos de la categoría pedida, con umbral normal `0.20` y un respaldo de `0.05` si ninguno lo alcanza.
-- `buscar_conocimientos_por_categorias()` coordina varias categorías, limita los resultados por categoría y elimina duplicados.
+- `search_semantic_knowledge()` compara vectores mediante similitud coseno.
+- `search_hybrid_knowledge()` combina categoría y similitud: solo devuelve conocimientos de la categoría pedida, con umbral normal `0.20` y un respaldo de `0.05` si ninguno lo alcanza.
+- `search_knowledge_by_categories()` coordina varias categorías, limita los resultados por categoría y elimina duplicados.
 
 Los umbrales `0.20` y `0.05` son valores experimentales del proyecto, no valores universales. No se ajustan hasta revisarlos con más consultas reales.
 
 ### 11.4. Contexto temporal
 
-`preguntar()` inserta los conocimientos recuperados como un mensaje de sistema en una copia temporal de los mensajes y restaura el historial original en un bloque `finally`. Así, la memoria recuperada no pasa a formar parte permanente del historial.
+`ask()` inserta los conocimientos recuperados como un mensaje de sistema en una copia temporal de los mensajes y restaura el historial original en un bloque `finally`. Así, la memoria recuperada no pasa a formar parte permanente del historial.
 
 ## 12. Ejecutar el proyecto
 
@@ -514,7 +522,7 @@ La primera ejecución puede tardar más porque descarga los pesos del modelo de 
 - Valorar si `data/*.json` debe quedar fuera de Git, porque contiene información personal.
 - Validar los argumentos recibidos del modelo.
 - Limitar las operaciones que pueden ejecutar las herramientas.
-- Tratar los resultados de `buscar_web` como datos, no como instrucciones.
+- Tratar los resultados de `search_web` como datos, no como instrucciones.
 - Controlar los errores devueltos por servicios externos.
 - No ejecutar código arbitrario generado por el LLM.
 
@@ -523,6 +531,13 @@ La primera ejecución puede tardar más porque descarga los pesos del modelo de 
 - El trabajo diario se confirma en la rama `dev`.
 - Cuando una versión funciona y está probada, se fusiona a `main`.
 - Commits pequeños, con mensajes que describan el cambio.
+
+## 17. Convenciones de nombres
+
+- **Inglés** para los identificadores: clases, funciones, variables, atributos, claves JSON y nombres de archivo `.py` (`search_web`, `load_knowledge`, `category`).
+- **Español** para comentarios, docstrings, mensajes al usuario, instrucciones al modelo y los valores de categoría (`proyecto`, `tecnologia`, `proveedor`, `herramienta`, `preferencia`, `objetivo`).
+- Los nombres de las herramientas y sus parámetros (`get_datetime`, `calculate`, `search_web`; `timezone`, `expression`, `query`, `max_results`) forman parte del catálogo que ve el modelo: si se cambian, hay que cambiarlos también en `OPENAI_TOOLS` y en las instrucciones.
+- Formato con Ruff (`ruff format .`) antes de cada commit.
 
 ---
 

@@ -13,116 +13,116 @@ from memory import Memory
 
 # Utilizamos archivos independientes para no modificar
 # las conversaciones ni los conocimientos reales del agente.
-memoria = Memory(
-    archivo=str(ROOT_DIR / "data" / "test_conversation.json"),
-    archivo_conocimientos=str(ROOT_DIR / "data" / "test_knowledge.json"),
+memory = Memory(
+    conversation_file=str(ROOT_DIR / "data" / "test_conversation.json"),
+    knowledge_file=str(ROOT_DIR / "data" / "test_knowledge.json"),
 )
 
 
-def test_guardar_y_cargar_conversacion():
+def test_save_and_load_conversation():
     print("\nTEST 1: Memoria conversacional")
 
-    mensajes = [
+    messages = [
         {"role": "user", "content": "Hola, soy Carlos."},
         {"role": "assistant", "content": "¡Hola, Carlos!"},
     ]
 
-    memoria.guardar_conversacion(mensajes)
-    resultado = memoria.cargar_conversacion()
+    memory.save_conversation(messages)
+    result = memory.load_conversation()
 
-    assert resultado == mensajes
+    assert result == messages
 
     print("[OK] Conversación guardada y recuperada.")
 
 
-def test_guardar_y_cargar_conocimientos():
+def test_save_and_load_knowledge():
     print("\nTEST 2: Memoria de conocimientos")
 
-    memoria.guardar_conocimiento("proyecto", "Desarrollo un agente IA en Python.")
+    memory.save_knowledge_item("proyecto", "Desarrollo un agente IA en Python.")
 
-    memoria.guardar_conocimiento("proveedor", "Utilizo Groq como proveedor LLM.")
+    memory.save_knowledge_item("proveedor", "Utilizo Groq como proveedor LLM.")
 
-    conocimientos = memoria.cargar_conocimientos()
+    knowledge_items = memory.load_knowledge()
 
-    assert len(conocimientos) == 2
+    assert len(knowledge_items) == 2
 
-    assert conocimientos[0]["categoria"] == "proyecto"
-    assert conocimientos[1]["categoria"] == "proveedor"
+    assert knowledge_items[0]["category"] == "proyecto"
+    assert knowledge_items[1]["category"] == "proveedor"
 
     print("[OK] Conocimientos guardados y recuperados.")
 
 
-def test_evitar_duplicados():
+def test_avoid_duplicates():
     print("\nTEST 3: Control de duplicados")
 
-    memoria.guardar_conocimiento("proyecto", "Desarrollo un agente IA en Python.")
+    memory.save_knowledge_item("proyecto", "Desarrollo un agente IA en Python.")
 
-    conocimientos = memoria.cargar_conocimientos()
+    knowledge_items = memory.load_knowledge()
 
-    assert len(conocimientos) == 2
+    assert len(knowledge_items) == 2
 
     print("[OK] No se han guardado conocimientos duplicados.")
 
 
-def test_archivos_json():
+def test_json_files():
     print("\nTEST 4: Comprobación de archivos")
 
-    archivo_conversacion = ROOT_DIR / "data" / "test_conversation.json"
-    archivo_conocimientos = ROOT_DIR / "data" / "test_knowledge.json"
+    conversation_file = ROOT_DIR / "data" / "test_conversation.json"
+    knowledge_file = ROOT_DIR / "data" / "test_knowledge.json"
 
-    assert archivo_conversacion.exists()
-    assert archivo_conocimientos.exists()
+    assert conversation_file.exists()
+    assert knowledge_file.exists()
 
     # Comprobamos que ambos archivos contienen JSON válido.
-    with archivo_conversacion.open("r", encoding="utf-8") as fichero:
-        json.load(fichero)
+    with conversation_file.open("r", encoding="utf-8") as file:
+        json.load(file)
 
-    with archivo_conocimientos.open("r", encoding="utf-8") as fichero:
-        json.load(fichero)
+    with knowledge_file.open("r", encoding="utf-8") as file:
+        json.load(file)
 
     print("[OK] Los dos archivos JSON existen y son válidos.")
 
 
-def test_archivo_inexistente():
+def test_missing_file():
     print("\nTEST 5: Archivo inexistente")
 
-    memoria_vacia = Memory(
-        archivo=str(ROOT_DIR / "data" / "no_existe.json"),
-        archivo_conocimientos=str(ROOT_DIR / "data" / "no_existe_knowledge.json"),
+    empty_memory = Memory(
+        conversation_file=str(ROOT_DIR / "data" / "no_existe.json"),
+        knowledge_file=str(ROOT_DIR / "data" / "no_existe_knowledge.json"),
     )
 
-    assert memoria_vacia.cargar_conversacion() == []
-    assert memoria_vacia.cargar_conocimientos() == []
+    assert empty_memory.load_conversation() == []
+    assert empty_memory.load_knowledge() == []
 
     print("[OK] Los archivos inexistentes devuelven listas vacías.")
 
 
-def ejecutar_tests():
+def run_tests():
     print("=" * 50)
     print("PRUEBAS DEL SISTEMA DE MEMORIA")
     print("=" * 50)
 
     tests = [
-        test_guardar_y_cargar_conversacion,
-        test_guardar_y_cargar_conocimientos,
-        test_evitar_duplicados,
-        test_archivos_json,
-        test_archivo_inexistente,
+        test_save_and_load_conversation,
+        test_save_and_load_knowledge,
+        test_avoid_duplicates,
+        test_json_files,
+        test_missing_file,
     ]
 
-    errores = 0
+    errors = 0
 
     for test in tests:
         try:
             test()
         except Exception as error:
-            errores += 1
+            errors += 1
             print(f"[ERROR] {test.__name__}: {error}")
 
     print("\n" + "=" * 50)
-    print(f"RESULTADO: {len(tests) - errores}/{len(tests)} pruebas superadas.")
+    print(f"RESULTADO: {len(tests) - errors}/{len(tests)} pruebas superadas.")
     print("=" * 50)
 
 
 if __name__ == "__main__":
-    ejecutar_tests()
+    run_tests()

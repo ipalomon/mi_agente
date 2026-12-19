@@ -9,262 +9,262 @@ from sentence_transformers import SentenceTransformer, util
 class Memory:
     def __init__(
         self,
-        archivo: str = "data/conversation.json",
-        archivo_conocimientos: str = "data/knowledge.json",
+        conversation_file: str = "data/conversation.json",
+        knowledge_file: str = "data/knowledge.json",
     ) -> None:
         """Memoria de conversación del agente."""
-        self.archivo = Path(archivo)
+        self.conversation_file = Path(conversation_file)
         """Memoria de conocimientos del agente."""
-        self.archivo_conocimientos = Path(archivo_conocimientos)
+        self.knowledge_file = Path(knowledge_file)
 
         # Modelo encargado de convertir textos en embeddings.
-        self.modelo_embeddings = SentenceTransformer(
+        self.embedding_model = SentenceTransformer(
             "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
         )
 
-    def cargar(self, archivo: Path) -> list[dict]:
+    def load(self, path: Path) -> list[dict]:
         """Recupera el historial almacenado en el archivo JSON."""
 
-        if not archivo.exists():
+        if not path.exists():
             return []
 
         try:
-            with archivo.open("r", encoding="utf-8") as fichero:
-                contenido = fichero.read().strip()
+            with path.open("r", encoding="utf-8") as file:
+                content = file.read().strip()
 
-            if not contenido:
+            if not content:
                 return []
 
-            datos = json.loads(contenido)
+            data = json.loads(content)
 
-            if not isinstance(datos, list):
+            if not isinstance(data, list):
                 raise ValueError("El archivo de memoria no contiene una lista.")
 
-            return datos
+            return data
 
         except json.JSONDecodeError:
             print("[MEMORIA] JSON dañado. Se inicia sin historial.")
             return []
 
-    def guardar(self, archivo: Path, datos: list[dict]) -> None:
+    def save(self, path: Path, data: list[dict]) -> None:
         """Guarda datos en un archivo JSON."""
 
         # Utilizamos el archivo recibido como parámetro.
-        archivo.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
 
-        temporal = archivo.with_suffix(".tmp")
+        temp_path = path.with_suffix(".tmp")
 
-        with temporal.open("w", encoding="utf-8") as fichero:
-            json.dump(datos, fichero, ensure_ascii=False, indent=2)
+        with temp_path.open("w", encoding="utf-8") as file:
+            json.dump(data, file, ensure_ascii=False, indent=2)
 
-        temporal.replace(archivo)
+        temp_path.replace(path)
 
     # MÉTODOS DE CONVERSACIÓN.
-    def cargar_conversacion(self) -> list[dict]:
-        return self.cargar(self.archivo)
+    def load_conversation(self) -> list[dict]:
+        return self.load(self.conversation_file)
 
-    def guardar_conversacion(self, mensajes: list[dict]) -> None:
-        self.guardar(self.archivo, mensajes)
+    def save_conversation(self, messages: list[dict]) -> None:
+        self.save(self.conversation_file, messages)
 
     # MÉTODOS DE CONOCIMIENTOS.
-    def cargar_conocimientos(self) -> list[dict]:
-        return self.cargar(self.archivo_conocimientos)
+    def load_knowledge(self) -> list[dict]:
+        return self.load(self.knowledge_file)
 
-    def guardar_conocimiento(self, categoria: str, contenido: str) -> None:
+    def save_knowledge_item(self, category: str, content: str) -> None:
 
-        conocimientos = self.cargar_conocimientos()
+        knowledge_items = self.load_knowledge()
 
         # Evitamos duplicados.
-        for conocimiento in conocimientos:
+        for knowledge_item in knowledge_items:
             if (
-                conocimiento.get("categoria", "").lower() == categoria.lower()
-                and conocimiento.get("contenido", "").lower() == contenido.lower()
+                knowledge_item.get("category", "").lower() == category.lower()
+                and knowledge_item.get("content", "").lower() == content.lower()
             ):
                 return
 
         # Generamos el embedding del contenido.
-        embedding = self.generar_embedding(contenido)
+        embedding = self.generate_embedding(content)
 
-        nuevo_conocimiento = {
-            "categoria": categoria,
-            "contenido": contenido,
-            "fecha": datetime.now().astimezone().isoformat(),
+        new_knowledge_item = {
+            "category": category,
+            "content": content,
+            "date": datetime.now().astimezone().isoformat(),
             "embedding": embedding,
         }
 
-        conocimientos.append(nuevo_conocimiento)
+        knowledge_items.append(new_knowledge_item)
 
-        self.guardar(self.archivo_conocimientos, conocimientos)
+        self.save(self.knowledge_file, knowledge_items)
 
-    def generar_embedding(self, texto: str) -> list[float]:
+    def generate_embedding(self, text: str) -> list[float]:
         """Convierte un texto en un vector de 384 dimensiones."""
 
-        embedding = self.modelo_embeddings.encode(texto)
+        embedding = self.embedding_model.encode(text)
 
         return embedding.tolist()
 
-    def generar_embeddings_pendientes(self) -> int:
+    def generate_pending_embeddings(self) -> int:
         """Genera embeddings para los conocimientos que todavía no los tienen."""
 
-        conocimientos = self.cargar_conocimientos()
-        actualizados = 0
+        knowledge_items = self.load_knowledge()
+        updated_count = 0
 
-        for conocimiento in conocimientos:
-            embedding = conocimiento.get("embedding")
+        for knowledge_item in knowledge_items:
+            embedding = knowledge_item.get("embedding")
 
             # Comprobamos si el embedding existe y tiene 384 dimensiones.
             if isinstance(embedding, list) and len(embedding) == 384:
                 continue
 
-            contenido = conocimiento.get("contenido")
+            content = knowledge_item.get("content")
 
             # No intentamos generar un vector si falta el contenido.
-            if not isinstance(contenido, str) or not contenido.strip():
+            if not isinstance(content, str) or not content.strip():
                 continue
 
-            conocimiento["embedding"] = self.generar_embedding(contenido)
-            actualizados += 1
+            knowledge_item["embedding"] = self.generate_embedding(content)
+            updated_count += 1
 
         # Solo guardamos el archivo si hemos generado algún embedding.
-        if actualizados:
-            self.guardar(self.archivo_conocimientos, conocimientos)
+        if updated_count:
+            self.save(self.knowledge_file, knowledge_items)
 
-        return actualizados
+        return updated_count
 
-    def buscar_conocimientos_semanticos(
-        self, consulta: str, limite: int = 3
+    def search_semantic_knowledge(
+        self, query: str, limit: int = 3
     ) -> list[dict]:
         """Busca conocimientos ordenados por similitud semántica."""
 
-        if not consulta.strip():
+        if not query.strip():
             return []
 
-        conocimientos = self.cargar_conocimientos()
+        knowledge_items = self.load_knowledge()
 
         # Generamos el embedding de la pregunta.
-        embedding_consulta = self.generar_embedding(consulta)
+        query_embedding = self.generate_embedding(query)
 
-        resultados = []
+        results = []
 
-        for conocimiento in conocimientos:
-            embedding = conocimiento.get("embedding")
+        for knowledge_item in knowledge_items:
+            embedding = knowledge_item.get("embedding")
 
             # Ignoramos conocimientos sin un embedding válido.
             if not isinstance(embedding, list) or len(embedding) != 384:
                 continue
 
             # Calculamos la similitud coseno.
-            similitud = util.cos_sim(embedding_consulta, embedding).item()
+            similarity = util.cos_sim(query_embedding, embedding).item()
 
-            resultados.append(
+            results.append(
                 {
-                    "categoria": conocimiento["categoria"],
-                    "contenido": conocimiento["contenido"],
-                    "similitud": similitud,
+                    "category": knowledge_item["category"],
+                    "content": knowledge_item["content"],
+                    "similarity": similarity,
                 }
             )
 
         # Ordenamos de mayor a menor similitud.
-        resultados.sort(key=lambda x: x["similitud"], reverse=True)
+        results.sort(key=lambda x: x["similarity"], reverse=True)
 
-        return resultados[:limite]
+        return results[:limit]
 
-    def buscar_conocimientos_hibridos(
-        self, consulta: str, categoria: str, limite: int = 3, umbral: float = 0.20
+    def search_hybrid_knowledge(
+        self, query: str, category: str, limit: int = 3, threshold: float = 0.20
     ) -> list[dict]:
         """Combina intención y similitud semántica con un mecanismo de respaldo."""
 
-        if not consulta.strip() or not categoria.strip():
+        if not query.strip() or not category.strip():
             return []
 
-        conocimientos = self.cargar_conocimientos()
-        embedding_consulta = self.generar_embedding(consulta)
+        knowledge_items = self.load_knowledge()
+        query_embedding = self.generate_embedding(query)
 
-        resultados = []
+        results = []
 
         # 1. Calculamos la similitud de todos los conocimientos válidos.
-        for conocimiento in conocimientos:
-            embedding = conocimiento.get("embedding")
+        for knowledge_item in knowledge_items:
+            embedding = knowledge_item.get("embedding")
 
             if not isinstance(embedding, list) or len(embedding) != 384:
                 continue
 
-            similitud = util.cos_sim(embedding_consulta, embedding).item()
+            similarity = util.cos_sim(query_embedding, embedding).item()
 
-            coincide_categoria = (
-                conocimiento.get("categoria", "").strip().lower()
-                == categoria.strip().lower()
+            category_match = (
+                knowledge_item.get("category", "").strip().lower()
+                == category.strip().lower()
             )
 
-            resultados.append(
+            results.append(
                 {
-                    "categoria": conocimiento["categoria"],
-                    "contenido": conocimiento["contenido"],
-                    "similitud": similitud,
-                    "coincide_categoria": coincide_categoria,
+                    "category": knowledge_item["category"],
+                    "content": knowledge_item["content"],
+                    "similarity": similarity,
+                    "category_match": category_match,
                 }
             )
 
         # 2. Solo entran conocimientos de la categoría pedida que superan
         # el umbral. El resto, aunque se parezca más a la consulta, se queda fuera.
-        resultados_filtrados = [
-            resultado
-            for resultado in resultados
-            if resultado["coincide_categoria"] and resultado["similitud"] >= umbral
+        filtered_results = [
+            result
+            for result in results
+            if result["category_match"] and result["similarity"] >= threshold
         ]
 
         # 3. Si la categoría no alcanza el umbral normal, recuperamos
         # el mejor de esa misma categoría si supera el mínimo de respaldo.
-        if not resultados_filtrados:
-            conocimientos_categoria = [
-                resultado
-                for resultado in resultados
-                if resultado["coincide_categoria"] and resultado["similitud"] >= 0.05
+        if not filtered_results:
+            category_items = [
+                result
+                for result in results
+                if result["category_match"] and result["similarity"] >= 0.05
             ]
 
-            if conocimientos_categoria:
-                mejor_conocimiento = max(
-                    conocimientos_categoria, key=lambda x: x["similitud"]
+            if category_items:
+                best_item = max(
+                    category_items, key=lambda x: x["similarity"]
                 )
 
-                resultados_filtrados.append(mejor_conocimiento)
+                filtered_results.append(best_item)
 
         # 4. Dentro de la categoría, ordenamos por similitud.
-        resultados_filtrados.sort(key=lambda x: x["similitud"], reverse=True)
+        filtered_results.sort(key=lambda x: x["similarity"], reverse=True)
 
-        return resultados_filtrados[:limite]
+        return filtered_results[:limit]
 
-    def buscar_conocimientos_por_categorias(
+    def search_knowledge_by_categories(
         self,
-        consulta: str,
-        categorias: list[str],
-        limite_por_categoria: int = 1,
-        umbral: float = 0.20,
+        query: str,
+        categories: list[str],
+        limit_per_category: int = 1,
+        threshold: float = 0.20,
     ) -> list[dict]:
         """Recupera conocimientos para varias categorías."""
 
-        if not consulta.strip() or not categorias:
+        if not query.strip() or not categories:
             return []
 
-        resultados = []
+        results = []
 
-        for categoria in categorias:
-            conocimientos = self.buscar_conocimientos_hibridos(
-                consulta=consulta,
-                categoria=categoria,
-                limite=limite_por_categoria,
-                umbral=umbral,
+        for category in categories:
+            knowledge_items = self.search_hybrid_knowledge(
+                query=query,
+                category=category,
+                limit=limit_per_category,
+                threshold=threshold,
             )
 
-            for conocimiento in conocimientos:
+            for knowledge_item in knowledge_items:
                 # Evitamos recuperar el mismo conocimiento dos veces.
-                duplicado = any(
-                    resultado["categoria"] == conocimiento["categoria"]
-                    and resultado["contenido"] == conocimiento["contenido"]
-                    for resultado in resultados
+                is_duplicate = any(
+                    result["category"] == knowledge_item["category"]
+                    and result["content"] == knowledge_item["content"]
+                    for result in results
                 )
 
-                if not duplicado:
-                    resultados.append(conocimiento)
+                if not is_duplicate:
+                    results.append(knowledge_item)
 
-        return resultados
+        return results
