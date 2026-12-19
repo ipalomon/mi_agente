@@ -33,10 +33,13 @@ _INSTRUCCIONES = (
     "aunque puedas resolverlas mentalmente. "
     "No calcules el resultado por tu cuenta. "
 
-    "Utiliza obtener_fecha_hora cuando necesites consultar "
+    "Utiliza fecha_hora cuando necesites consultar "
     "la fecha o la hora actual. "
 
     "Utiliza buscar_web cuando necesites información actual de Internet. "
+    "Esa herramienta devuelve títulos, enlaces y fragmentos; no abre las páginas. "
+    "Cuando ya tengas resultados útiles, responde con ellos y no repitas "
+    "una búsqueda equivalente. "
 
     "Cuando recibas el resultado de una herramienta, "
     "utilízalo para redactar la respuesta al usuario. "
@@ -241,19 +244,30 @@ class Agent:
 
   
     def _bucle(self) -> str:
-        """Una iteración = una llamada al modelo, más las herramientas que pida."""
-        for _ in range(MAX_ITERACIONES):
+        """Una iteración = una llamada al modelo, más las herramientas que pida.
+
+        La última iteración no ofrece herramientas: el modelo redacta la
+        respuesta con los resultados ya obtenidos. Si repite la misma
+        llamada, se reutiliza el resultado y no se vuelve a ejecutar.
+        """
+        cache: dict[str, str] = {}
+
+        for indice in range(MAX_ITERACIONES):
+            ultima = indice == MAX_ITERACIONES - 1
             print("\n[DEBUG] Mensajes enviados al modelo:")
 
             for mensaje in self.mensajes:
                 print(mensaje)
 
-            respuesta = self.client.chat.completions.create(
-                model=self.model,
-                messages=self.mensajes,
-                tools=OPENAI_TOOLS,
-                tool_choice="auto",
-            )
+            parametros = {
+                "model": self.model,
+                "messages": self.mensajes,
+            }
+            if not ultima:
+                parametros["tools"] = OPENAI_TOOLS
+                parametros["tool_choice"] = "auto"
+
+            respuesta = self.client.chat.completions.create(**parametros)
             mensaje = respuesta.choices[0].message
 
             print("[DEBUG] Tool calls:", mensaje.tool_calls)
@@ -274,7 +288,7 @@ class Agent:
                     {
                         "role": "tool",
                         "tool_call_id": llamada.id,
-                        "content": self._ejecutar(llamada),
+                        "content": self._ejecutar(llamada, cache),
                     }
                 )
 
@@ -283,7 +297,21 @@ class Agent:
 
         return aviso
 
-    def _ejecutar(self, llamada) -> str:
+    def _clave_llamada(self, nombre: str, argumentos: dict) -> str:
+        """Identifica una llamada aunque cambien espacios o mayúsculas."""
+        normalizados = {}
+        for clave in sorted(argumentos):
+            valor = argumentos[clave]
+            if isinstance(valor, str):
+                valor = " ".join(valor.split()).casefold()
+            normalizados[clave] = valor
+        return json.dumps(
+            {"nombre": nombre, "argumentos": normalizados},
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+
+    def _ejecutar(self, llamada, cache: dict[str, str] | None = None) -> str:
         """Traduce una tool_call del modelo en una llamada local."""
 
         nombre = llamada.function.name
@@ -297,6 +325,12 @@ class Agent:
         if not isinstance(argumentos, dict):
             return "Error: los argumentos deben ser un objeto JSON."
 
+        clave = self._clave_llamada(nombre, argumentos)
+        if cache is not None and clave in cache:
+            print(f"\n[TOOL] Resultado reutilizado: {nombre}")
+            print(f"[TOOL] Argumentos: {argumentos}\n")
+            return cache[clave]
+
         # Mostrar qué ha decidido ejecutar el modelo
         print(f"\n[TOOL] Ejecutando: {nombre}")
         print(f"[TOOL] Argumentos: {argumentos}")
@@ -304,6 +338,9 @@ class Agent:
         resultado = ejecutar_herramienta(nombre, argumentos)
 
         print(f"[TOOL] Resultado: {resultado}\n")
+
+        if cache is not None:
+            cache[clave] = resultado
 
         return resultado
         
@@ -390,31 +427,18 @@ class Agent:
     def recuperar_conocimientos(self, consulta: str) -> list[dict]:
         """Recupera conocimientos según la intención de la consulta."""
 
-        conocimientos = self.memory.cargar_conocimientos()
+        resultado = self.identificar_intencion(consulta)
 
-        if not conocimientos:
+        if resultado["estado"] != "ok":
+            print(f"[MEMORIA] Intención: {resultado}")
             return []
 
-        categoria_buscada = self.identificar_intencion(consulta)
-
-        if categoria_buscada not in {
-            "proyecto",
-            "tecnologia",
-            "proveedor",
-            "herramienta",
-            "preferencia",
-            "objetivo"
-        }:
-            print(f"[MEMORIA] Intención: {categoria_buscada}")
-            return []
-
-        # Recuperamos los conocimientos de esa categoría.
-        return [
-            conocimiento
-            for conocimiento in conocimientos
-            if isinstance(conocimiento.get("categoria"), str)
-            and conocimiento["categoria"].strip().lower() == categoria_buscada
-        ]
+        return self.memory.buscar_conocimientos_por_categorias(
+            consulta=consulta,
+            categorias=resultado["categorias"],
+            limite_por_categoria=1,
+            umbral=0.20,
+        )
    
     def identificar_intencion(self, consulta: str) -> dict:
         """Identifica las categorías de conocimiento necesarias."""

@@ -1,20 +1,27 @@
 # Mi Agente IA
 
-Agente de inteligencia artificial desarrollado en Python que utiliza un modelo LLM para mantener conversaciones y ejecutar herramientas externas (*Tools*) según las necesidades del usuario.
+Agente de inteligencia artificial desarrollado en Python que utiliza un modelo LLM para mantener conversaciones, ejecutar herramientas externas (*Tools*) y conservar conocimientos útiles entre sesiones mediante memoria persistente y recuperación semántica.
 
-El proyecto utiliza Groq como proveedor del modelo de lenguaje, mediante el SDK oficial de OpenAI y la API compatible con Chat Completions.
+El proyecto utiliza Groq como proveedor del modelo de lenguaje, mediante el SDK oficial de OpenAI y la API compatible con Chat Completions. Los embeddings se calculan en local con `sentence-transformers`.
+
+> Para una instalación paso a paso en Windows, consulta `quickStart.md`. Para el detalle de la memoria, consulta `resumen_agente.md`.
 
 ## 1. Tecnologías utilizadas
 
-| Tecnología        | Función                            |
-| ----------------- | ---------------------------------- |
-| Python 3.13.3     | Lenguaje de programación           |
-| Cursor            | Entorno de desarrollo (IDE)        |
-| Groq              | Proveedor de inferencia del modelo |
-| GPT-OSS 120B      | Modelo de lenguaje                 |
-| OpenAI Python SDK | Comunicación con el modelo         |
-| python-dotenv     | Gestión de variables de entorno    |
-| ddgs              | Búsquedas en Internet              |
+| Tecnología            | Función                                             |
+| --------------------- | --------------------------------------------------- |
+| Python 3.13.3         | Lenguaje de programación                            |
+| Cursor                | Entorno de desarrollo (IDE)                         |
+| Git (rama `dev`)      | Control de versiones; los cambios se confirman en `dev` |
+| Groq                  | Proveedor de inferencia del modelo                  |
+| GPT-OSS 120B          | Modelo de lenguaje (`openai/gpt-oss-120b`)          |
+| OpenAI Python SDK     | Comunicación con el modelo                          |
+| python-dotenv         | Gestión de variables de entorno                     |
+| ddgs                  | Búsquedas en Internet                               |
+| tzdata                | Base de datos de zonas horarias (Windows)           |
+| sentence-transformers | Embeddings locales para la memoria semántica        |
+
+Modelo de embeddings: `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (vectores de 384 dimensiones).
 
 ## 2. Requisitos previos
 
@@ -24,7 +31,7 @@ Antes de comenzar, necesitamos:
 - Cursor instalado.
 - Una cuenta en Groq.
 - Una clave API de Groq.
-- Conexión a Internet.
+- Conexión a Internet (la primera ejecución descarga los pesos del modelo de embeddings).
 
 ### Obtener la API Key
 
@@ -38,7 +45,7 @@ Crear una clave API desde:
 
 La API Key permite que nuestro programa se autentique con Groq.
 
-**Importante:** la clave API es privada. Nunca debe publicarse en GitHub ni compartirse.
+**Importante:** la clave API es privada. Nunca debe publicarse en GitHub ni compartirse. Si se filtra, hay que revocarla en Groq y crear otra.
 
 ## 3. Estructura del proyecto
 
@@ -47,21 +54,29 @@ mi_agente/
 │
 ├── .venv/                  # Entorno virtual Python
 │
+├── data/                   # Datos persistentes (se crean al ejecutar si no existen)
+│   ├── conversation.json   # Historial de conversación
+│   └── knowledge.json      # Conocimientos persistentes y sus embeddings
+│
 ├── main.py                 # Punto de entrada del programa
 ├── agent.py                # Lógica principal del agente
+├── memory.py               # Memoria: guardado, carga y recuperación
 ├── tools.py                # Definición y ejecución de herramientas
 │
-├── .env                    # Variables de entorno y API Key
+├── .env                    # Variables de entorno y API Key (no se sube a Git)
 ├── .gitignore              # Archivos excluidos de Git
 ├── requirements.txt        # Dependencias del proyecto
-└── README.md               # Documentación
+├── README.md               # Documentación general
+├── quickStart.md           # Guía rápida de instalación
+├── resumen_agente.md       # Resumen técnico del agente y la memoria
+└── embeddings.md           # Notas de aprendizaje sobre embeddings
 ```
 
 ### Responsabilidad de cada archivo
 
 **main.py**
 
-Punto de entrada de la aplicación. Gestiona la interacción con el usuario y utiliza la clase Agent.
+Punto de entrada de la aplicación. Gestiona la interacción con el usuario y utiliza la clase `Agent`.
 
 **agent.py**
 
@@ -72,8 +87,18 @@ Contiene la clase `Agent`, que gestiona:
 - El envío de mensajes al LLM.
 - La recepción de solicitudes de herramientas.
 - La ejecución de herramientas.
-- El ciclo de razonamiento y respuesta.
+- El ciclo de razonamiento y respuesta (`_bucle()`).
 - El control de errores y el límite de iteraciones.
+- La recuperación de conocimientos antes de responder (`preguntar()`).
+
+**memory.py**
+
+Contiene la clase `Memory`, que gestiona:
+
+- El guardado y la carga del historial (`conversation.json`).
+- El guardado y la carga de conocimientos (`knowledge.json`), con control de duplicados.
+- La generación de embeddings.
+- La búsqueda por categorías, por similitud y la híbrida.
 
 **tools.py**
 
@@ -110,7 +135,13 @@ py -m venv .venv
 En Windows PowerShell:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
+```
+
+Si PowerShell bloquea la activación, habilita la política solo para la sesión actual:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 
 Al activarse correctamente aparecerá:
@@ -129,35 +160,31 @@ python -m pip install --upgrade pip
 
 ## 5. Instalar dependencias
 
-Ejecutar:
-
-```powershell
-pip install openai python-dotenv ddgs
-```
-
-### Descripción de las librerías
-
-| Librería      | Descripción                                        |
-| ------------- | -------------------------------------------------- |
-| openai        | SDK para comunicarse con la API compatible de Groq |
-| python-dotenv | Carga variables de entorno desde `.env`            |
-| ddgs          | Permite realizar búsquedas web mediante DuckDuckGo |
-
-### Generar requirements.txt
-
-Una vez instaladas las dependencias:
-
-```powershell
-pip freeze > requirements.txt
-```
-
-Esto genera un listado de las dependencias instaladas y sus versiones.
-
-### Instalar dependencias en otro entorno
+Con el entorno virtual activo:
 
 ```powershell
 pip install -r requirements.txt
 ```
+
+### Descripción de las librerías
+
+| Librería              | Descripción                                                            |
+| --------------------- | ---------------------------------------------------------------------- |
+| openai                | SDK para comunicarse con la API compatible de Groq                     |
+| python-dotenv         | Carga variables de entorno desde `.env`                                |
+| ddgs                  | Permite realizar búsquedas web mediante DuckDuckGo                     |
+| tzdata                | Datos de zonas horarias necesarios para `ZoneInfo` en Windows          |
+| sentence-transformers | Calcula embeddings en local; instala también PyTorch, por lo que la instalación es grande y puede tardar |
+
+### Actualizar requirements.txt
+
+`requirements.txt` fija las versiones de las librerías directas. Cuando instales o actualices algo y compruebes que el agente funciona:
+
+```powershell
+pip freeze | findstr /i "openai python-dotenv ddgs tzdata sentence-transformers"
+```
+
+Copia esas versiones a `requirements.txt`. Evita volcar `pip freeze` completo en el archivo: incluiría decenas de dependencias indirectas.
 
 ## 6. Configuración de variables de entorno
 
@@ -197,7 +224,7 @@ model = os.getenv("GROQ_MODEL")
 base_url = os.getenv("GROQ_BASE_URL")
 ```
 
-### Protección de credenciales
+### Protección de credenciales y datos
 
 Crear el archivo `.gitignore`:
 
@@ -208,7 +235,13 @@ __pycache__/
 *.pyc
 ```
 
-De esta manera evitamos incluir credenciales y archivos innecesarios en Git.
+`data/conversation.json` y `data/knowledge.json` pueden contener información personal. Si el repositorio se va a compartir o hacer público, añade también:
+
+```gitignore
+data/*.json
+```
+
+Antes del primer commit, comprueba con `git status` que `.env` no aparece en la lista.
 
 ## 7. Configuración del cliente Groq
 
@@ -242,60 +275,39 @@ respuesta = client.chat.completions.create(
 
 ## 8. Herramientas disponibles (Tools)
 
-El agente dispone inicialmente de tres herramientas.
+El agente dispone de tres herramientas.
 
 ### 8.1. Fecha y hora
 
-Función:
+Herramienta: `fecha_hora`
 
-```python
-obtener_fecha_hora()
-```
-
-Utiliza `datetime` para consultar la fecha y hora local del ordenador.
+Devuelve la fecha y la hora, con soporte de zonas horarias mediante `ZoneInfo` (por ejemplo, `Europe/Madrid`). En Windows requiere el paquete `tzdata`.
 
 ### 8.2. Calculadora
 
-Función:
+Herramienta: `calcular`
 
-```python
-calcular(operacion, a, b)
-```
+Evalúa expresiones matemáticas mediante un árbol AST y una lista permitida de operaciones. **No utiliza `eval`**, por lo que no ejecuta código arbitrario.
 
-Operaciones disponibles:
-
-- sumar
-- restar
-- multiplicar
-- dividir
-
-Ejemplo:
-
-```python
-calcular("multiplicar", 125, 48)
-```
-
-Resultado:
+Ejemplo de consulta al agente:
 
 ```text
-Resultado: 6000
+¿Cuánto es 25 * 4?
 ```
 
 ### 8.3. Búsqueda web
 
-Función:
-
-```python
-buscar_web(consulta)
-```
+Herramienta: `buscar_web`
 
 Utiliza `ddgs` para buscar información en Internet.
 
 Devuelve hasta cinco resultados con:
 
 - Título.
-- Resumen.
-- URL.
+- Enlace (URL).
+- Fragmento de texto.
+
+No abre ni lee las páginas enlazadas: el agente responde con los fragmentos obtenidos.
 
 ## 9. Arquitectura de Tools
 
@@ -307,117 +319,114 @@ Son funciones reales que ejecutan las operaciones.
 
 **B. Catálogo OPENAI_TOOLS**
 
-Describe las herramientas al modelo para que pueda decidir cuándo utilizarlas y qué argumentos necesita.
+Describe las herramientas al modelo para que pueda decidir cuándo utilizarlas y qué argumentos necesita. El modelo las selecciona con `tools=OPENAI_TOOLS` y `tool_choice="auto"`.
 
-Ejemplo simplificado:
+Estructura de una entrada del catálogo (ejemplo ilustrativo; los nombres exactos de los parámetros están en `tools.py`):
 
 ```python
 {
     "type": "function",
     "function": {
         "name": "calcular",
-        "description": "Realiza operaciones matemáticas.",
+        "description": "Evalúa una expresión matemática.",
         "parameters": {
             "type": "object",
             "properties": {
-                "operacion": {
-                    "type": "string"
-                },
-                "a": {
-                    "type": "number"
-                },
-                "b": {
-                    "type": "number"
-                }
+                "expresion": {"type": "string"}
             },
-            "required": [
-                "operacion",
-                "a",
-                "b"
-            ]
+            "required": ["expresion"]
         }
     }
 }
 ```
 
-El catálogo informa al modelo, pero no ejecuta las funciones.
+El catálogo informa al modelo, pero no ejecuta las funciones. La ejecución real corresponde a Python.
 
-La ejecución real corresponde a Python.
+## 10. Funcionamiento del agente
 
-## 10. Funcionamiento del agente: Tool Calling
-
-El funcionamiento del agente sigue este ciclo:
+### 10.1. Tool Calling
 
 1. El usuario envía una pregunta.
-2. El agente incorpora la pregunta al historial.
-3. Python envía la conversación y el catálogo de herramientas al LLM.
-4. El LLM decide si necesita utilizar alguna herramienta.
-5. Si necesita una herramienta, devuelve una solicitud `tool_calls`.
-6. Python interpreta los argumentos JSON.
-7. Python ejecuta la función correspondiente.
+2. El agente recupera, si hace falta, los conocimientos relevantes de la memoria (sección 11).
+3. El agente incorpora la pregunta al historial.
+4. Python envía la conversación y el catálogo de herramientas al LLM.
+5. El LLM decide si necesita utilizar alguna herramienta.
+6. Si la necesita, devuelve una solicitud `tool_calls`.
+7. Python interpreta los argumentos JSON y ejecuta la función correspondiente.
 8. El resultado se incorpora al historial mediante `role=tool`.
 9. El agente vuelve a consultar al LLM.
 10. El modelo genera la respuesta definitiva.
 
-### Diagrama de funcionamiento
-
 ```text
-              USUARIO
-                 |
-                 v
-             main.py
-                 |
-                 v
-              agent.py
-                 |
-                 v
-              GROQ LLM
-                 |
-          ¿Necesita una Tool?
-              /       \
-            NO         SÍ
-            |           |
-            |       tool_calls
-            |           |
-            |           v
-            |     ejecutar_herramienta()
-            |           |
-            |           v
-            |       tools.py
-            |           |
-            |           v
-            |       Resultado
-            |           |
-            |           v
-            |      role=tool
-            |           |
-            |           v
-            |       Volver al LLM
-            |           |
-            +-----------+
-                 |
-                 v
-          RESPUESTA FINAL
-                 |
-                 v
-              USUARIO
+ USUARIO -> main.py -> agent.py -> GROQ LLM
+                                     |
+                         ¿Necesita una Tool?
+                          /                \
+                        NO                 SÍ
+                         |                  |
+                         |            tool_calls
+                         |                  |
+                         |        ejecutar_herramienta()
+                         |                  |
+                         |         role=tool -> volver al LLM
+                         |                  |
+                         +------------------+
+                                     |
+                              RESPUESTA FINAL
 ```
 
-### Control de iteraciones
+### 10.2. Control del bucle
 
 En `agent.py` se define:
 
 ```python
 MAX_ITERACIONES = 5
 ```
-Tope para que una cadena de herramientas no se quede dando vueltas.
 
-## 11. Ejecutar el proyecto
+Es un tope para que una cadena de herramientas no se quede dando vueltas. Además:
+
+- Si el modelo repite una herramienta con los mismos argumentos, se reutiliza el resultado anterior.
+- La última iteración se hace sin herramientas, para que el modelo redacte la respuesta con lo ya obtenido.
+- Antes de añadir los mensajes `role: tool`, se incorpora al contexto el mensaje del asistente con las solicitudes de herramientas, para mantener la secuencia que exige Groq.
+
+## 11. Memoria
+
+El agente separa el historial de la sesión de los conocimientos que aprende.
+
+| Elemento              | Archivo                  | Función                                          |
+| --------------------- | ------------------------ | ------------------------------------------------ |
+| Memoria temporal      | `self.mensajes`          | Mensajes durante la ejecución                    |
+| Historial persistente | `data/conversation.json` | Guarda el historial de la sesión                 |
+| Conocimientos         | `data/knowledge.json`    | Datos útiles con categoría y embedding           |
+
+### 11.1. Almacenamiento de conocimientos
+
+`identificar_conocimientos()` usa el modelo para extraer información relevante y asignarle una categoría. `guardar_conocimiento()` evita duplicados y genera el embedding.
+
+Categorías permitidas: `proyecto`, `tecnologia`, `proveedor`, `herramienta`, `preferencia` y `objetivo`.
+
+### 11.2. Recuperación por intención
+
+`identificar_intencion()` pide al LLM un JSON con las categorías de memoria que necesita la pregunta. Valida estructura, tipos y nombres, y devuelve uno de estos estados: `ok`, `ninguna`, `respuesta_invalida` o `json_invalido`. Si la pregunta no necesita memoria, no se recupera nada.
+
+### 11.3. Recuperación semántica y híbrida
+
+- `buscar_conocimientos_semanticos()` compara vectores mediante similitud coseno.
+- `buscar_conocimientos_hibridos()` combina categoría y similitud: solo devuelve conocimientos de la categoría pedida, con umbral normal `0.20` y un respaldo de `0.05` si ninguno lo alcanza.
+- `buscar_conocimientos_por_categorias()` coordina varias categorías, limita los resultados por categoría y elimina duplicados.
+
+Los umbrales `0.20` y `0.05` son valores experimentales del proyecto, no valores universales. No se ajustan hasta revisarlos con más consultas reales.
+
+### 11.4. Contexto temporal
+
+`preguntar()` inserta los conocimientos recuperados como un mensaje de sistema en una copia temporal de los mensajes y restaura el historial original en un bloque `finally`. Así, la memoria recuperada no pasa a formar parte permanente del historial.
+
+## 12. Ejecutar el proyecto
 
 Activar el entorno virtual:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 ```
 
 Ejecutar:
@@ -435,15 +444,23 @@ Agente listo. Escribe 'salir' para terminar.
 Ejemplos de peticiones:
 
 ```text
-¿Qué hora es?
+¿Qué hora es en Europe/Madrid?
 ```
 
 ```text
-¿Cuánto es 125 multiplicado por 48?
+¿Cuánto es 125 * 48?
 ```
 
 ```text
 Busca información sobre Symfony 7.
+```
+
+```text
+¿Cuál es mi proyecto?
+```
+
+```text
+¿Qué lenguaje utilizo?
 ```
 
 Para terminar:
@@ -452,135 +469,45 @@ Para terminar:
 salir
 ```
 
-## 12. Conceptos de inteligencia artificial aprendidos
+La primera ejecución puede tardar más porque descarga los pesos del modelo de embeddings.
 
-| Concepto          | Significado                                                        |
-| ----------------- | ------------------------------------------------------------------ |
-| LLM               | Modelo de lenguaje que interpreta y genera respuestas              |
-| Agent             | Programa que coordina el modelo y las herramientas                 |
-| Tool              | Función externa que el agente puede utilizar                       |
-| Tool Calling      | Mecanismo por el que el modelo solicita ejecutar una herramienta   |
-| Tool Execution    | Ejecución real de la función por Python                            |
-| Tool Response     | Resultado devuelto al modelo                                       |
-| System Prompt     | Instrucciones que definen el comportamiento del agente             |
-| Context / History | Historial de mensajes de la conversación                           |
-| JSON Arguments    | Parámetros que el modelo proporciona para ejecutar una herramienta |
+## 13. Conceptos de inteligencia artificial aprendidos
 
-## 13. Estado actual del proyecto
+| Concepto              | Significado                                                        |
+| --------------------- | ------------------------------------------------------------------ |
+| LLM                   | Modelo de lenguaje que interpreta y genera respuestas              |
+| Agent                 | Programa que coordina el modelo y las herramientas                 |
+| Tool                  | Función externa que el agente puede utilizar                       |
+| Tool Calling          | Mecanismo por el que el modelo solicita ejecutar una herramienta   |
+| Tool Execution        | Ejecución real de la función por Python                            |
+| Tool Response         | Resultado devuelto al modelo                                       |
+| System Prompt         | Instrucciones que definen el comportamiento del agente             |
+| Context / History     | Historial de mensajes de la conversación                           |
+| JSON Arguments        | Parámetros que el modelo proporciona para ejecutar una herramienta |
+| Embedding             | Vector numérico que representa el significado de un texto          |
+| Similitud coseno      | Medida de parecido entre dos vectores                              |
+| Recuperación híbrida  | Combinar categoría (intención) y similitud semántica               |
+
+## 14. Estado actual del proyecto
 
 ### Funcionalidades implementadas
 
 - [x] Entorno virtual Python.
-- [x] Conexión con Groq.
-- [x] Configuración mediante `.env`.
+- [x] Conexión con Groq y configuración mediante `.env`.
 - [x] Comunicación con GPT-OSS 120B.
-- [x] Conversación con el usuario.
-- [x] Historial de mensajes.
-- [x] Definición de herramientas.
-- [x] Calculadora.
-- [x] Consulta de fecha y hora.
-- [x] Búsqueda web.
-- [x] Tool Calling.
-- [x] Ejecución de herramientas desde Python.
-- [x] Devolución de resultados al LLM.
-- [x] Control de errores de API.
-- [x] Límite de iteraciones.
+- [x] Conversación con el usuario e historial de mensajes.
+- [x] Herramientas: calculadora, fecha y hora, búsqueda web.
+- [x] Tool Calling, ejecución desde Python y devolución de resultados al LLM.
+- [x] Control de errores de API y límite de iteraciones.
+- [x] Memoria persistente de conversación (`conversation.json`).
+- [x] Memoria de conocimientos (`knowledge.json`).
+- [x] Recuperación por intención.
+- [x] Recuperación semántica con embeddings locales.
+- [x] Recuperación híbrida (categoría + similitud), probada.
 
 ### Próximas mejoras previstas
 
-- [x] Memoria persistente entre conversaciones.
-        Ahora tenemos dos capas:
-        - Memoria temporal: self.mensajes, que mantiene los mensajes durante la ejecución.
-        - Memoria persistente: memory.py, que guarda y recupera esos mensajes mediante conversation.json.
-- [x] Memoria de conocimientos.
-        Cómo lo vamos a construir
-            El proceso tendrá cuatro fases:
-            1. Almacenamiento estructurado: crear knowledge.json.
-            2. Extracción: utilizar el LLM para identificar información importante.
-            3. Recuperación: seleccionar los conocimientos relevantes para cada pregunta.
-            4. Integración: incorporar esos conocimientos al contexto del agente.
-            Lo haremos progresivamente, conservando la memoria conversacional que ya funciona.
-- [] Memoria inteligente y recuperación semántica
-        Nivel 1. Hecho Recuperación por palabras clave
-        Nivel 2. Recuperación por intención
-                 Utiliza el LLM para identificar qué información necesita el usuario.
-                 preguntar()
-                        |
-                        v
-                    recuperar_conocimientos()
-                        |
-                        v
-                    identificar_intencion()
-                        |
-                        v
-                    Groq interpreta la pregunta
-                        |
-                        v
-                    Devuelve una categoría
-                        |
-                        v
-                    Python busca en knowledge.json 
-                    De esta forma usando la memoria evitamos que el modelo invente.
-
-                    Pregunta del usuario
-                            |
-                            v
-                    recuperar_conocimientos()
-                            |
-                            v
-                    identificar_intencion()
-                            |
-                            v
-                    Groq devuelve una categoría
-                            |
-                            v
-                    Python valida la categoría
-                            |
-                            v
-                    Busca en knowledge.json
-                            |
-                            v
-                    Devuelve los conocimientos
-                    Podemos empezar almacenando los vectores en JSON, sin incorporar todavía una base de datos vectorial.
-                1. Sustituir la búsqueda basada exclusivamente en palabras clave por una clasificación de intención mediante el LLM.
-                2. Identificar las categorías de conocimiento que necesita cada consulta.
-                3. Distinguir entre categorías válidas y la categoría ninguna.
-                4. Mantener el funcionamiento de las herramientas cuando no hay conocimientos que recuperar.
-        Nivel 3. Búsqueda semántica con embeddings
-                 Compara representaciones numéricas de preguntas y conocimientos para encontrar similitudes de significado.
-                 Pregunta del usuario
-                    a) Convertimos la pregunta en un vector numérico (embedding)
-                    b) Comparamos su significado con los conocimientos almacenados
-                    c) Recuperamos los conocimientos más relevantes
-                Utilizar sentence-transformers con un modelo de embeddings ejecutado localmente.
-                Ventajas:
-                - No necesitas créditos de OpenAI.
-                - No necesitas utilizar Groq para generar embeddings.
-                - Los vectores se calculan en tu propio equipo.
-                - Podemos mantener Groq como proveedor del LLM.
-                3.1 Metodo por similitud semantica: Ordena los conocimientos según su parecido en la consulta.
-                3.2 Metodo poir intención: Identifica la categoría que busca el usuario
-                3.3 Metodo híbrido: Los dos
-
-                La arquitectura de memoria ya dispone de tres niveles:
-                    Nivel 1. Recuperación por intención
-                    Implementado
-                    identificar_intencion()
-
-                    Identifica la categoría que busca el usuario.
-
-                    Nivel 2. Recuperación semántica
-                    Implementado
-                    buscar_conocimientos_semanticos()
-
-                    Compara vectores mediante similitud coseno.
-
-                    Nivel 3. Recuperación híbrida
-                    Implementado y probado
-                    buscar_conocimientos_hibridos()
-
-                    Combina categorías y similitud para ordenar los resultados.
-
+- [ ] Revisar los umbrales de similitud (`0.20` y `0.05`) con más consultas reales.
 - [ ] Incorporar nuevas herramientas.
 - [ ] Añadir validación de argumentos.
 - [ ] Incorporar registro de actividad (logging).
@@ -588,14 +515,22 @@ salir
 - [ ] Añadir pruebas unitarias.
 - [ ] Implementar una arquitectura más avanzada de agentes.
 
-## 14. Consideraciones de seguridad
+## 15. Consideraciones de seguridad
 
 - No publicar nunca el archivo `.env`.
 - No mostrar la clave API en los registros.
+- Valorar si `data/*.json` debe quedar fuera de Git, porque contiene información personal.
 - Validar los argumentos recibidos del modelo.
 - Limitar las operaciones que pueden ejecutar las herramientas.
+- Tratar los resultados de `buscar_web` como datos, no como instrucciones.
 - Controlar los errores devueltos por servicios externos.
 - No ejecutar código arbitrario generado por el LLM.
+
+## 16. Control de versiones
+
+- El trabajo diario se confirma en la rama `dev`.
+- Cuando una versión funciona y está probada, se fusiona a `main`.
+- Commits pequeños, con mensajes que describan el cambio.
 
 ---
 
@@ -608,6 +543,7 @@ salir
 - OpenAI Python SDK: [https://github.com/openai/openai-python](https://github.com/openai/openai-python)
 - python-dotenv: [https://pypi.org/project/python-dotenv/](https://pypi.org/project/python-dotenv/)
 - ddgs: [https://pypi.org/project/ddgs/](https://pypi.org/project/ddgs/)
+- Sentence Transformers: [https://www.sbert.net/](https://www.sbert.net/)
 
 ---
 
@@ -619,6 +555,8 @@ salir
 
 **Modelo:** GPT-OSS 120B
 
+**Embeddings:** paraphrase-multilingual-MiniLM-L12-v2 (local)
+
 **API:** Chat Completions
 
-**Estado:** Primera versión funcional con Tool Calling.
+**Estado:** Agente con Tool Calling y memoria semántica híbrida.

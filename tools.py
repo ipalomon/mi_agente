@@ -215,9 +215,12 @@ OPENAI_TOOLS = [
         "function": {
             "name": "buscar_web",
             "description": (
-                "Busca información reciente o factual en Internet. Úsala cuando "
-                "la respuesta dependa de datos que pueden haber cambiado o que "
-                "no conoces con seguridad."
+                "Busca información reciente o factual en Internet y devuelve "
+                "títulos, enlaces y fragmentos. No abre las páginas. Úsala "
+                "cuando la respuesta dependa de datos que pueden haber cambiado "
+                "o que no conoces con seguridad. No la repitas con una consulta "
+                "equivalente si ya devolvió resultados útiles: responde con esos "
+                "fragmentos."
             ),
             "parameters": {
                 "type": "object",

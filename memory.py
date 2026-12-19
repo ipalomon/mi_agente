@@ -240,22 +240,18 @@ class Memory:
                 "coincide_categoria": coincide_categoria
             })
 
-        # 2. Aplicamos el umbral mínimo de similitud.
+        # 2. Solo entran conocimientos de la categoría pedida que superan
+        # el umbral. El resto, aunque se parezca más a la consulta, se queda fuera.
         resultados_filtrados = [
             resultado
             for resultado in resultados
-            if resultado["similitud"] >= umbral
+            if resultado["coincide_categoria"]
+            and resultado["similitud"] >= umbral
         ]
 
-        # 3. Comprobamos si queda algún conocimiento de la categoría buscada.
-        existe_categoria = any(
-            resultado["coincide_categoria"]
-            for resultado in resultados_filtrados
-        )
-
-        # 4. Si no queda ninguno, recuperamos el mejor
-        # de esa categoría, siempre que supere el mínimo.
-        if not existe_categoria:
+        # 3. Si la categoría no alcanza el umbral normal, recuperamos
+        # el mejor de esa misma categoría si supera el mínimo de respaldo.
+        if not resultados_filtrados:
 
             conocimientos_categoria = [
                 resultado
@@ -272,12 +268,9 @@ class Memory:
 
                 resultados_filtrados.append(mejor_conocimiento)
 
-        # 5. Priorizamos la categoría y después la similitud.
+        # 4. Dentro de la categoría, ordenamos por similitud.
         resultados_filtrados.sort(
-            key=lambda x: (
-                x["coincide_categoria"],
-                x["similitud"]
-            ),
+            key=lambda x: x["similitud"],
             reverse=True
         )
 

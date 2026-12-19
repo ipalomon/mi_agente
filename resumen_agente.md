@@ -176,13 +176,18 @@ Para mantener la secuencia correcta con Groq, se añade al contexto el
 mensaje del asistente que contiene las solicitudes de herramientas antes
 de incorporar las respuestas `role: tool`.
 
-**Estado y mejora pendiente**
+**Estado**
 
-En las pruebas se observaron búsquedas web repetidas y, en una
-ejecución, se alcanzó el límite de iteraciones sin respuesta final.
-Conviene revisar las instrucciones de búsqueda y el tratamiento de
-resultados. `buscar_web` devuelve fragmentos y enlaces, pero no abre ni
-lee las páginas enlazadas.
+Las instrucciones usan el nombre real `fecha_hora` y piden responder con
+los fragmentos de `buscar_web` sin repetir una búsqueda equivalente. El
+bucle reutiliza el resultado si la misma herramienta vuelve con los
+mismos argumentos, y reserva la última iteración para una llamada sin
+herramientas, de modo que el modelo redacte la respuesta con lo ya
+obtenido.
+
+`buscar_web` sigue devolviendo títulos, enlaces y fragmentos. No abre ni
+lee las páginas. Una herramienta de lectura solo se plantea si una
+prueba real no puede responderse con esos fragmentos.
 
 ## 7. Memoria persistente
 
@@ -377,11 +382,13 @@ umbral habitual, pero sigue siendo suficiente.
 
 1.  Calcula la similitud entre la consulta y los conocimientos que
     tienen embeddings válidos.
-2.  Aplica el umbral normal de `0.20`.
-3.  Comprueba si hay resultados de la categoría solicitada.
-4.  Si no los hay, aplica un fallback y recupera el mejor conocimiento
-    de esa categoría si alcanza `0.05`.
-5.  Ordena los resultados priorizando la categoría y la similitud.
+2.  Se queda solo con la categoría solicitada y aplica el umbral normal
+    de `0.20`. Un conocimiento de otra categoría no entra, aunque su
+    similitud sea mayor.
+3.  Si esa categoría no tiene ningún resultado por encima de `0.20`,
+    aplica un fallback y recupera el mejor conocimiento de esa misma
+    categoría si alcanza `0.05`.
+4.  Ordena los resultados de la categoría por similitud.
 
 Los umbrales son valores experimentales del proyecto, no valores
 universales:
@@ -493,33 +500,40 @@ Resultado: el clasificador acertó las cinco pruebas realizadas. Esto
 valida los casos probados, pero no demuestra que el clasificador sea
 perfecto para cualquier consulta.
 
-## 14. Estado actual y siguientes pasos
+## 14. Estado actual
 
 **Qué vamos a hacer**
 
-Consolidar el funcionamiento del bucle de herramientas y continuar
-mejorando la recuperación de memoria mediante pruebas controladas.
+Dejar cerrado el bucle de herramientas y el filtro de la recuperación
+híbrida, sin cambiar los umbrales semánticos.
 
 **Para qué sirve**
 
-Para evitar llamadas redundantes, reducir el riesgo de alcanzar el
-límite de iteraciones y mejorar la calidad de las respuestas.
+Para que una cadena de herramientas termine en una respuesta y para que
+la memoria recuperada pertenezca a las categorías que la pregunta
+necesita.
 
 **Cómo se hace**
 
-Orden recomendado:
+-   Las instrucciones nombran `fecha_hora`, `calcular` y `buscar_web`.
+    Tras una búsqueda con resultados, el modelo debe responder con los
+    fragmentos y no repetir una consulta equivalente.
+-   `_bucle()` guarda el resultado de cada llamada por nombre y
+    argumentos normalizados. Si el modelo la repite, reutiliza ese
+    resultado y no vuelve a ejecutar la herramienta.
+-   La última de las `MAX_ITERACIONES` no ofrece herramientas. El modelo
+    redacta la respuesta con lo que ya tiene. El aviso de límite solo
+    aparece si esa llamada tampoco devuelve texto.
+-   `buscar_web` no abre páginas. Leer el contenido enlazado queda fuera
+    de este cierre: solo se añadiría si una prueba real no pudiera
+    responderse con los fragmentos.
+-   `buscar_conocimientos_hibridos()` devuelve únicamente la categoría
+    pedida, tanto en el umbral `0.20` como en el respaldo `0.05`. Esos
+    dos valores no se han modificado.
+-   `recuperar_conocimientos()` usa el mismo camino que `preguntar()`:
+    `identificar_intencion()` y `buscar_conocimientos_por_categorias()`.
 
-1.  Revisar `_bucle()` y las instrucciones que guían las búsquedas.
-2.  Evitar repetir búsquedas equivalentes si ya hay resultados útiles.
-3.  Decidir si basta con los fragmentos de `buscar_web` o si hace falta
-    una herramienta para abrir y leer páginas.
-4.  Probar preguntas que requieran una herramienta, varias herramientas
-    y ninguna herramienta.
-5.  Seguir evaluando los umbrales semánticos con ejemplos reales antes
-    de ajustarlos.
-6.  Revisar si la recuperación híbrida debe limitar todos sus resultados
-    a las categorías solicitadas.
-
-**Estado conocido:** la clasificación por intención y la recuperación
-multicategoría han superado las pruebas descritas. La mejora del bucle
-de herramientas sigue pendiente de revisión.
+**Estado conocido:** la clasificación por intención, la recuperación por
+categorías y el bucle de herramientas quedan cubiertos por las pruebas
+de este cierre. Los umbrales `0.20` y `0.05` siguen siendo experimentales
+y no se ajustan hasta revisarlos con más consultas reales.

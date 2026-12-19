@@ -1,3 +1,9 @@
+"""Comprueba que la recuperación híbrida solo devuelve la categoría pedida.
+
+No carga el modelo de embeddings: la similitud sale del primer valor del
+vector de cada conocimiento. Así se puede ver el umbral normal, el
+respaldo y el descarte de otras categorías sin llamar a Groq.
+"""
 
 import sys
 from pathlib import Path
@@ -6,72 +12,102 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+import memory as memoria_mod
 from memory import Memory
-from agent import Agent
 
 
-memory = Memory()
-agent = Agent()
+class _Similitud:
+    def __init__(self, valor: float) -> None:
+        self._valor = valor
 
-"""
-consultas = [
-    "¿En qué estoy trabajando actualmente?",
-    "¿Cuál es mi proyecto?",
-    "¿Qué proyecto estoy desarrollando?",
-    "¿Qué lenguaje de programación estoy utilizando?",
-    "¿Qué empresa proporciona mi modelo de lenguaje?",
-    "¿Qué quiero aprender para mejorar la memoria de mi agente?"
-]
-"""
+    def item(self) -> float:
+        return self._valor
 
-consultas = [
-    "¿Qué quiero aprender para mejorar la memoria de mi agente?",
-    "¿Cómo se relacionan mi proyecto, Python y Groq?"
-]
 
-for consulta in consultas:
+def _cos_sim(_consulta, embedding) -> _Similitud:
+    return _Similitud(embedding[0])
 
-    print("\n" + "=" * 60)
-    print(f"CONSULTA: {consulta}")
-    print("=" * 60)
 
-    # Identificamos la intención de la consulta.
-    resultado = agent.identificar_intencion(consulta)
+def _memoria(conocimientos: list[dict]) -> Memory:
+    memoria = Memory.__new__(Memory)
+    memoria.cargar_conocimientos = lambda: conocimientos
+    memoria.generar_embedding = lambda _consulta: [0.0] * 384
+    return memoria
 
-    print("Categorías identificadas:", resultado)
 
-    if resultado["estado"] != "ok":
-        print("No se recuperan conocimientos:", resultado["estado"])
-        continue
+def _vector(similitud: float) -> list[float]:
+    return [similitud] + [0.0] * 383
 
-    categorias = resultado["categorias"]
 
-    for categoria in categorias:
-        conocimientos = agent.memory.buscar_conocimientos_hibridos(
-            consulta=consulta,
-            categoria=categoria,
-            limite=1,
-            umbral=0.20
-        )
+def verificar_solo_categoria_solicitada() -> None:
+    memoria_mod.util.cos_sim = _cos_sim
+    conocimientos = [
+        {
+            "categoria": "proyecto",
+            "contenido": "Desarrollo de un agente IA en Python",
+            "embedding": _vector(0.90),
+        },
+        {
+            "categoria": "tecnologia",
+            "contenido": "Python",
+            "embedding": _vector(0.80),
+        },
+        {
+            "categoria": "objetivo",
+            "contenido": "Aprender embeddings",
+            "embedding": _vector(0.08),
+        },
+        {
+            "categoria": "preferencia",
+            "contenido": "Respuestas breves",
+            "embedding": _vector(0.01),
+        },
+    ]
+    memoria = _memoria(conocimientos)
 
-        print(f"\nCategoría: {categoria}")
-        print("Conocimientos recuperados:")
-
-        for conocimiento in conocimientos:
-            print(
-                f"- {conocimiento['contenido']} "
-                f"(similitud: {conocimiento['similitud']:.4f})"
-            )
-
-    resultados = memory.buscar_conocimientos_hibridos(
-        consulta=consulta,
-        categoria=categoria,
-        limite=4
+    proyecto = memoria.buscar_conocimientos_hibridos(
+        consulta="¿Cuál es mi proyecto?",
+        categoria="proyecto",
+        limite=4,
+        umbral=0.20,
     )
+    assert [item["contenido"] for item in proyecto] == [
+        "Desarrollo de un agente IA en Python"
+    ], proyecto
+    assert all(item["coincide_categoria"] for item in proyecto)
 
-    for resultado in resultados:
+    tecnologia = memoria.buscar_conocimientos_hibridos(
+        consulta="¿Qué lenguaje utilizo?",
+        categoria="tecnologia",
+        limite=4,
+        umbral=0.20,
+    )
+    assert [item["contenido"] for item in tecnologia] == ["Python"], tecnologia
 
-        print(f"\nCategoría: {resultado['categoria']}")
-        print(f"Conocimiento: {resultado['contenido']}")
-        print(f"Similitud: {resultado['similitud']:.4f}")
-        print(f"Coincide categoría: {resultado['coincide_categoria']}")
+    objetivo = memoria.buscar_conocimientos_hibridos(
+        consulta="¿Qué quiero aprender?",
+        categoria="objetivo",
+        limite=4,
+        umbral=0.20,
+    )
+    assert [item["contenido"] for item in objetivo] == ["Aprender embeddings"], objetivo
+    assert objetivo[0]["similitud"] == 0.08
+
+    preferencia = memoria.buscar_conocimientos_hibridos(
+        consulta="¿Cómo prefiero las respuestas?",
+        categoria="preferencia",
+        limite=4,
+        umbral=0.20,
+    )
+    assert preferencia == [], preferencia
+
+    vacia = memoria.buscar_conocimientos_hibridos(
+        consulta="   ",
+        categoria="proyecto",
+    )
+    assert vacia == []
+
+
+if __name__ == "__main__":
+    verificar_solo_categoria_solicitada()
+    print("Recuperación híbrida: ok")
