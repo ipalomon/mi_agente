@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 
@@ -11,18 +10,11 @@ from memory import Memory
 memory = Memory()
 
 pruebas = [
-    {
-        "consulta": "¿En qué estoy trabajando actualmente?",
-        "categorias": ["proyecto"]
-    },
-    {
-        "consulta": "¿Qué presupuesto necesito para construir una casa?",
-        "categorias": ["proyecto"]
-    }
+    {"consulta": "¿En qué estoy trabajando actualmente?", "categorias": ["proyecto"]},
+    {"consulta": "¿Qué presupuesto necesito para construir una casa?", "categorias": ["proyecto"]},
 ]
 
 for prueba in pruebas:
-
     print("\n" + "=" * 60)
     print("CONSULTA:", prueba["consulta"])
     print("=" * 60)
@@ -31,7 +23,7 @@ for prueba in pruebas:
         consulta=prueba["consulta"],
         categorias=prueba["categorias"],
         limite_por_categoria=1,
-        umbral=0.20
+        umbral=0.20,
     )
 
     if not resultados:

@@ -25,31 +25,24 @@ MAX_ITERACIONES = 5
 
 _INSTRUCCIONES = (
     "Eres un asistente que responde en español. "
-
     # MODIFICADO: obligamos a utilizar la calculadora.
     "Siempre que el usuario solicite una operación matemática, "
     "debes utilizar obligatoriamente la herramienta calcular. "
     "Esto incluye operaciones sencillas como 2*3, 5+4 o 10/2, "
     "aunque puedas resolverlas mentalmente. "
     "No calcules el resultado por tu cuenta. "
-
     "Utiliza fecha_hora cuando necesites consultar "
     "la fecha o la hora actual. "
-
     "Utiliza buscar_web cuando necesites información actual de Internet. "
     "Esa herramienta devuelve títulos, enlaces y fragmentos; no abre las páginas. "
     "Cuando ya tengas resultados útiles, responde con ellos y no repitas "
     "una búsqueda equivalente. "
-
     "Cuando recibas el resultado de una herramienta, "
     "utilízalo para redactar la respuesta al usuario. "
-
     "Si una herramienta devuelve un error, explícalo "
     "y no inventes el resultado. "
-
     "Si no necesitas ninguna herramienta, responde directamente."
 )
-
 
 
 _INSTRUCCIONES_MEMORIA = """
@@ -131,13 +124,8 @@ Si no existe información relevante, devuelve:
 """
 
 
-
 class Agent:
-    def __init__(
-        self,
-        client: OpenAI | None = None,
-        model: str | None = None
-        ) -> None: 
+    def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None:
 
         # CONEXIÓN CON GROQ
         # MODIFICADO anteriormente:
@@ -150,19 +138,15 @@ class Agent:
         self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         self.memory = Memory()
         self.mensajes: list[dict] = [{"role": "system", "content": _INSTRUCCIONES}]
-        
+
         # Cargamos los conocimientos persistentes.
         self.conocimientos = self.memory.cargar_conocimientos()
-
 
     def preguntar(self, texto: str) -> str:
         """Gestiona la pregunta y utiliza la memoria persistente."""
 
         # 1. Añadimos el mensaje del usuario al historial.
-        self.mensajes.append({
-            "role": "user",
-            "content": texto
-        })
+        self.mensajes.append({"role": "user", "content": texto})
 
         # 2. Identificamos nuevos conocimientos en el mensaje.
         nuevos_conocimientos = self.identificar_conocimientos(texto)
@@ -170,8 +154,7 @@ class Agent:
         # 3. Guardamos los conocimientos identificados.
         for conocimiento in nuevos_conocimientos:
             self.memory.guardar_conocimiento(
-                categoria=conocimiento["categoria"],
-                contenido=conocimiento["contenido"]
+                categoria=conocimiento["categoria"], contenido=conocimiento["contenido"]
             )
 
         # 4. Identificamos las categorías necesarias.
@@ -187,7 +170,7 @@ class Agent:
                 consulta=texto,
                 categorias=categorias,
                 limite_por_categoria=1,
-                umbral=0.20
+                umbral=0.20,
             )
 
         print("[DEBUG] Categorías identificadas:", resultado)
@@ -200,20 +183,22 @@ class Agent:
         # 7. Incorporamos los conocimientos a la copia temporal.
         if conocimientos:
             contexto = "\n".join(
-                f"- {conocimiento['categoria']}: "
-                f"{conocimiento['contenido']}"
+                f"- {conocimiento['categoria']}: {conocimiento['contenido']}"
                 for conocimiento in conocimientos
             )
 
-            mensajes_temporales.insert(1, {
-                "role": "system",
-                "content": (
-                    "Información relevante recuperada de tu memoria:\n"
-                    f"{contexto}\n\n"
-                    "Utiliza esta información únicamente cuando "
-                    "sea relevante para responder al usuario."
-                )
-            })
+            mensajes_temporales.insert(
+                1,
+                {
+                    "role": "system",
+                    "content": (
+                        "Información relevante recuperada de tu memoria:\n"
+                        f"{contexto}\n\n"
+                        "Utiliza esta información únicamente cuando "
+                        "sea relevante para responder al usuario."
+                    ),
+                },
+            )
 
         # 8. Guardamos el historial sin los mensajes temporales.
         self.memory.guardar_conversacion(self.mensajes[1:])
@@ -232,17 +217,13 @@ class Agent:
             self.mensajes = mensajes_originales
 
         # 10. Añadimos la respuesta al historial permanente.
-        self.mensajes.append({
-            "role": "assistant",
-            "content": respuesta
-        })
+        self.mensajes.append({"role": "assistant", "content": respuesta})
 
         # 11. Guardamos la conversación completa.
         self.memory.guardar_conversacion(self.mensajes[1:])
 
         return respuesta
 
-  
     def _bucle(self) -> str:
         """Una iteración = una llamada al modelo, más las herramientas que pida.
 
@@ -343,7 +324,7 @@ class Agent:
             cache[clave] = resultado
 
         return resultado
-        
+
     def identificar_conocimientos(self, mensaje: str) -> list[dict]:
         """Identifica conocimientos relevantes en un mensaje del usuario."""
 
@@ -351,15 +332,9 @@ class Agent:
         respuesta = self.client.chat.completions.create(
             model=self.model,
             messages=[
-                {
-                    "role": "system",
-                    "content": _INSTRUCCIONES_MEMORIA
-                },
-                {
-                    "role": "user",
-                    "content": mensaje
-                }
-            ]
+                {"role": "system", "content": _INSTRUCCIONES_MEMORIA},
+                {"role": "user", "content": mensaje},
+            ],
         )
 
         # Recuperamos el contenido devuelto por el modelo.
@@ -378,7 +353,6 @@ class Agent:
             resultado = []
 
             for conocimiento in conocimientos:
-
                 if not isinstance(conocimiento, dict):
                     continue
 
@@ -391,10 +365,9 @@ class Agent:
                     and categoria.strip()
                     and texto.strip()
                 ):
-                    resultado.append({
-                        "categoria": categoria.strip(),
-                        "contenido": texto.strip()
-                    })
+                    resultado.append(
+                        {"categoria": categoria.strip(), "contenido": texto.strip()}
+                    )
 
             return resultado
 
@@ -408,10 +381,8 @@ class Agent:
         conocimientos = self.identificar_conocimientos(mensaje)
 
         for conocimiento in conocimientos:
-
             self.memory.guardar_conocimiento(
-                categoria=conocimiento["categoria"],
-                contenido=conocimiento["contenido"]
+                categoria=conocimiento["categoria"], contenido=conocimiento["contenido"]
             )
 
             print(
@@ -423,7 +394,7 @@ class Agent:
         # Actualizamos los conocimientos cargados en memoria.
         self.conocimientos = self.memory.cargar_conocimientos()
         # print(f"[DEBUG] Conocimientos almacenados: {self.conocimientos}")
-    
+
     def recuperar_conocimientos(self, consulta: str) -> list[dict]:
         """Recupera conocimientos según la intención de la consulta."""
 
@@ -439,10 +410,10 @@ class Agent:
             limite_por_categoria=1,
             umbral=0.20,
         )
-   
+
     def identificar_intencion(self, consulta: str) -> dict:
         """Identifica las categorías de conocimiento necesarias."""
-       
+
         instrucciones = """
         Analiza la pregunta del usuario y determina qué categorías de
         información almacenada en su memoria necesita recuperar para responder.
@@ -532,8 +503,8 @@ class Agent:
             model=self.model,
             messages=[
                 {"role": "system", "content": instrucciones},
-                {"role": "user", "content": consulta}
-            ]
+                {"role": "user", "content": consulta},
+            ],
         )
 
         contenido = respuesta.choices[0].message.content or ""
@@ -542,18 +513,12 @@ class Agent:
             datos = json.loads(contenido)
 
             if not isinstance(datos, dict):
-                return {
-                    "estado": "respuesta_invalida",
-                    "categorias": []
-                }
+                return {"estado": "respuesta_invalida", "categorias": []}
 
             categorias = datos.get("categorias")
 
             if not isinstance(categorias, list):
-                return {
-                    "estado": "respuesta_invalida",
-                    "categorias": []
-                }
+                return {"estado": "respuesta_invalida", "categorias": []}
 
             categorias_validas = {
                 "proyecto",
@@ -561,44 +526,29 @@ class Agent:
                 "proveedor",
                 "herramienta",
                 "preferencia",
-                "objetivo"
+                "objetivo",
             }
 
             categorias_normalizadas = []
 
             for categoria in categorias:
                 if not isinstance(categoria, str):
-                    return {
-                        "estado": "respuesta_invalida",
-                        "categorias": []
-                    }
+                    return {"estado": "respuesta_invalida", "categorias": []}
 
                 categoria = categoria.strip().lower()
 
                 if categoria not in categorias_validas:
-                    return {
-                        "estado": "respuesta_invalida",
-                        "categorias": []
-                    }
+                    return {"estado": "respuesta_invalida", "categorias": []}
 
                 if categoria not in categorias_normalizadas:
                     categorias_normalizadas.append(categoria)
 
             if not categorias_normalizadas:
-                return {
-                    "estado": "ninguna",
-                    "categorias": []
-                }
+                return {"estado": "ninguna", "categorias": []}
 
-            return {
-                "estado": "ok",
-                "categorias": categorias_normalizadas
-            }
+            return {"estado": "ok", "categorias": categorias_normalizadas}
 
         except json.JSONDecodeError:
             print("[MEMORIA] El modelo no ha devuelto un JSON válido.")
 
-            return {
-                "estado": "json_invalido",
-                "categorias": []
-            }
+            return {"estado": "json_invalido", "categorias": []}

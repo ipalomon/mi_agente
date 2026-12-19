@@ -14,10 +14,7 @@ def ejecutar_prueba():
 
     agente = Agent()
 
-    mensaje = (
-        "Estoy desarrollando un agente IA en Python "
-        "y utilizo Groq como proveedor LLM."
-    )
+    mensaje = "Estoy desarrollando un agente IA en Python y utilizo Groq como proveedor LLM."
 
     print(f"\nMENSAJE: {mensaje}")
 
@@ -26,10 +23,7 @@ def ejecutar_prueba():
     print("\nCONOCIMIENTOS ALMACENADOS:")
 
     for conocimiento in agente.conocimientos:
-        print(
-            f"- {conocimiento['categoria']}: "
-            f"{conocimiento['contenido']}"
-        )
+        print(f"- {conocimiento['categoria']}: {conocimiento['contenido']}")
 
 
 if __name__ == "__main__":

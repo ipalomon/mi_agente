@@ -1,4 +1,3 @@
-
 """Pruebas de identificación de conocimientos."""
 
 import sys
@@ -19,11 +18,10 @@ def ejecutar_pruebas():
         "Hola, ¿qué tal?",
         "Estoy desarrollando un agente IA en Python.",
         "Utilizo Groq como proveedor LLM y Python 3.13.",
-        "¿Qué hora es?"
+        "¿Qué hora es?",
     ]
 
     for mensaje in mensajes:
-
         print("\n" + "=" * 60)
         print(f"MENSAJE: {mensaje}")
         print("=" * 60)
@@ -35,12 +33,8 @@ def ejecutar_pruebas():
                 print("CONOCIMIENTOS DETECTADOS:")
 
                 for conocimiento in conocimientos:
-                    print(
-                        f"- Categoría: {conocimiento['categoria']}"
-                    )
-                    print(
-                        f"  Contenido: {conocimiento['contenido']}"
-                    )
+                    print(f"- Categoría: {conocimiento['categoria']}")
+                    print(f"  Contenido: {conocimiento['contenido']}")
             else:
                 print("No se han identificado conocimientos.")
 

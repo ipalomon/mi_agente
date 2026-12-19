@@ -1,4 +1,3 @@
-
 """Pruebas del sistema de memoria persistente."""
 
 import json
@@ -16,7 +15,7 @@ from memory import Memory
 # las conversaciones ni los conocimientos reales del agente.
 memoria = Memory(
     archivo=str(ROOT_DIR / "data" / "test_conversation.json"),
-    archivo_conocimientos=str(ROOT_DIR / "data" / "test_knowledge.json")
+    archivo_conocimientos=str(ROOT_DIR / "data" / "test_knowledge.json"),
 )
 
 
@@ -25,7 +24,7 @@ def test_guardar_y_cargar_conversacion():
 
     mensajes = [
         {"role": "user", "content": "Hola, soy Carlos."},
-        {"role": "assistant", "content": "¡Hola, Carlos!"}
+        {"role": "assistant", "content": "¡Hola, Carlos!"},
     ]
 
     memoria.guardar_conversacion(mensajes)
@@ -39,15 +38,9 @@ def test_guardar_y_cargar_conversacion():
 def test_guardar_y_cargar_conocimientos():
     print("\nTEST 2: Memoria de conocimientos")
 
-    memoria.guardar_conocimiento(
-        "proyecto",
-        "Desarrollo un agente IA en Python."
-    )
+    memoria.guardar_conocimiento("proyecto", "Desarrollo un agente IA en Python.")
 
-    memoria.guardar_conocimiento(
-        "proveedor",
-        "Utilizo Groq como proveedor LLM."
-    )
+    memoria.guardar_conocimiento("proveedor", "Utilizo Groq como proveedor LLM.")
 
     conocimientos = memoria.cargar_conocimientos()
 
@@ -62,10 +55,7 @@ def test_guardar_y_cargar_conocimientos():
 def test_evitar_duplicados():
     print("\nTEST 3: Control de duplicados")
 
-    memoria.guardar_conocimiento(
-        "proyecto",
-        "Desarrollo un agente IA en Python."
-    )
+    memoria.guardar_conocimiento("proyecto", "Desarrollo un agente IA en Python.")
 
     conocimientos = memoria.cargar_conocimientos()
 
@@ -98,7 +88,7 @@ def test_archivo_inexistente():
 
     memoria_vacia = Memory(
         archivo=str(ROOT_DIR / "data" / "no_existe.json"),
-        archivo_conocimientos=str(ROOT_DIR / "data" / "no_existe_knowledge.json")
+        archivo_conocimientos=str(ROOT_DIR / "data" / "no_existe_knowledge.json"),
     )
 
     assert memoria_vacia.cargar_conversacion() == []
@@ -117,7 +107,7 @@ def ejecutar_tests():
         test_guardar_y_cargar_conocimientos,
         test_evitar_duplicados,
         test_archivos_json,
-        test_archivo_inexistente
+        test_archivo_inexistente,
     ]
 
     errores = 0

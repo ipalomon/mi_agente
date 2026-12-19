@@ -1,4 +1,3 @@
-
 """Gestión de memoria persistente del agente."""
 
 import json
@@ -7,15 +6,12 @@ from datetime import datetime
 from sentence_transformers import SentenceTransformer, util
 
 
-
 class Memory:
-
     def __init__(
-        self, 
+        self,
         archivo: str = "data/conversation.json",
         archivo_conocimientos: str = "data/knowledge.json",
     ) -> None:
-
         """Memoria de conversación del agente."""
         self.archivo = Path(archivo)
         """Memoria de conocimientos del agente."""
@@ -33,10 +29,7 @@ class Memory:
             return []
 
         try:
-            with archivo.open(
-                "r",
-                 encoding="utf-8"
-                ) as fichero:
+            with archivo.open("r", encoding="utf-8") as fichero:
                 contenido = fichero.read().strip()
 
             if not contenido:
@@ -45,9 +38,7 @@ class Memory:
             datos = json.loads(contenido)
 
             if not isinstance(datos, list):
-                raise ValueError(
-                    "El archivo de memoria no contiene una lista."
-                )
+                raise ValueError("El archivo de memoria no contiene una lista.")
 
             return datos
 
@@ -64,12 +55,7 @@ class Memory:
         temporal = archivo.with_suffix(".tmp")
 
         with temporal.open("w", encoding="utf-8") as fichero:
-            json.dump(
-                datos,
-                fichero,
-                ensure_ascii=False,
-                indent=2
-            )
+            json.dump(datos, fichero, ensure_ascii=False, indent=2)
 
         temporal.replace(archivo)
 
@@ -84,12 +70,7 @@ class Memory:
     def cargar_conocimientos(self) -> list[dict]:
         return self.cargar(self.archivo_conocimientos)
 
-
-    def guardar_conocimiento(
-        self,
-        categoria: str,
-        contenido: str
-    ) -> None:
+    def guardar_conocimiento(self, categoria: str, contenido: str) -> None:
 
         conocimientos = self.cargar_conocimientos()
 
@@ -108,13 +89,12 @@ class Memory:
             "categoria": categoria,
             "contenido": contenido,
             "fecha": datetime.now().astimezone().isoformat(),
-            "embedding": embedding
+            "embedding": embedding,
         }
 
         conocimientos.append(nuevo_conocimiento)
 
         self.guardar(self.archivo_conocimientos, conocimientos)
-
 
     def generar_embedding(self, texto: str) -> list[float]:
         """Convierte un texto en un vector de 384 dimensiones."""
@@ -130,7 +110,6 @@ class Memory:
         actualizados = 0
 
         for conocimiento in conocimientos:
-
             embedding = conocimiento.get("embedding")
 
             # Comprobamos si el embedding existe y tiene 384 dimensiones.
@@ -153,11 +132,8 @@ class Memory:
         return actualizados
 
     def buscar_conocimientos_semanticos(
-        self,
-        consulta: str,
-        limite: int = 3
+        self, consulta: str, limite: int = 3
     ) -> list[dict]:
-
         """Busca conocimientos ordenados por similitud semántica."""
 
         if not consulta.strip():
@@ -171,7 +147,6 @@ class Memory:
         resultados = []
 
         for conocimiento in conocimientos:
-
             embedding = conocimiento.get("embedding")
 
             # Ignoramos conocimientos sin un embedding válido.
@@ -179,31 +154,23 @@ class Memory:
                 continue
 
             # Calculamos la similitud coseno.
-            similitud = util.cos_sim(
-                embedding_consulta,
-                embedding
-            ).item()
+            similitud = util.cos_sim(embedding_consulta, embedding).item()
 
-            resultados.append({
-                "categoria": conocimiento["categoria"],
-                "contenido": conocimiento["contenido"],
-                "similitud": similitud
-            })
+            resultados.append(
+                {
+                    "categoria": conocimiento["categoria"],
+                    "contenido": conocimiento["contenido"],
+                    "similitud": similitud,
+                }
+            )
 
         # Ordenamos de mayor a menor similitud.
-        resultados.sort(
-            key=lambda x: x["similitud"],
-            reverse=True
-        )
+        resultados.sort(key=lambda x: x["similitud"], reverse=True)
 
         return resultados[:limite]
-  
+
     def buscar_conocimientos_hibridos(
-        self,
-        consulta: str,
-        categoria: str,
-        limite: int = 3,
-        umbral: float = 0.20
+        self, consulta: str, categoria: str, limite: int = 3, umbral: float = 0.20
     ) -> list[dict]:
         """Combina intención y similitud semántica con un mecanismo de respaldo."""
 
@@ -217,62 +184,53 @@ class Memory:
 
         # 1. Calculamos la similitud de todos los conocimientos válidos.
         for conocimiento in conocimientos:
-
             embedding = conocimiento.get("embedding")
 
             if not isinstance(embedding, list) or len(embedding) != 384:
                 continue
 
-            similitud = util.cos_sim(
-                embedding_consulta,
-                embedding
-            ).item()
+            similitud = util.cos_sim(embedding_consulta, embedding).item()
 
             coincide_categoria = (
                 conocimiento.get("categoria", "").strip().lower()
                 == categoria.strip().lower()
             )
 
-            resultados.append({
-                "categoria": conocimiento["categoria"],
-                "contenido": conocimiento["contenido"],
-                "similitud": similitud,
-                "coincide_categoria": coincide_categoria
-            })
+            resultados.append(
+                {
+                    "categoria": conocimiento["categoria"],
+                    "contenido": conocimiento["contenido"],
+                    "similitud": similitud,
+                    "coincide_categoria": coincide_categoria,
+                }
+            )
 
         # 2. Solo entran conocimientos de la categoría pedida que superan
         # el umbral. El resto, aunque se parezca más a la consulta, se queda fuera.
         resultados_filtrados = [
             resultado
             for resultado in resultados
-            if resultado["coincide_categoria"]
-            and resultado["similitud"] >= umbral
+            if resultado["coincide_categoria"] and resultado["similitud"] >= umbral
         ]
 
         # 3. Si la categoría no alcanza el umbral normal, recuperamos
         # el mejor de esa misma categoría si supera el mínimo de respaldo.
         if not resultados_filtrados:
-
             conocimientos_categoria = [
                 resultado
                 for resultado in resultados
-                if resultado["coincide_categoria"]
-                and resultado["similitud"] >= 0.05
+                if resultado["coincide_categoria"] and resultado["similitud"] >= 0.05
             ]
 
             if conocimientos_categoria:
                 mejor_conocimiento = max(
-                    conocimientos_categoria,
-                    key=lambda x: x["similitud"]
+                    conocimientos_categoria, key=lambda x: x["similitud"]
                 )
 
                 resultados_filtrados.append(mejor_conocimiento)
 
         # 4. Dentro de la categoría, ordenamos por similitud.
-        resultados_filtrados.sort(
-            key=lambda x: x["similitud"],
-            reverse=True
-        )
+        resultados_filtrados.sort(key=lambda x: x["similitud"], reverse=True)
 
         return resultados_filtrados[:limite]
 
@@ -281,7 +239,7 @@ class Memory:
         consulta: str,
         categorias: list[str],
         limite_por_categoria: int = 1,
-        umbral: float = 0.20
+        umbral: float = 0.20,
     ) -> list[dict]:
         """Recupera conocimientos para varias categorías."""
 
@@ -291,16 +249,14 @@ class Memory:
         resultados = []
 
         for categoria in categorias:
-
             conocimientos = self.buscar_conocimientos_hibridos(
                 consulta=consulta,
                 categoria=categoria,
                 limite=limite_por_categoria,
-                umbral=umbral
+                umbral=umbral,
             )
 
             for conocimiento in conocimientos:
-
                 # Evitamos recuperar el mismo conocimiento dos veces.
                 duplicado = any(
                     resultado["categoria"] == conocimiento["categoria"]
@@ -312,4 +268,3 @@ class Memory:
                     resultados.append(conocimiento)
 
         return resultados
-

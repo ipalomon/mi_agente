@@ -71,9 +71,9 @@ def verificar_solo_categoria_solicitada() -> None:
         limite=4,
         umbral=0.20,
     )
-    assert [item["contenido"] for item in proyecto] == [
-        "Desarrollo de un agente IA en Python"
-    ], proyecto
+    assert [item["contenido"] for item in proyecto] == ["Desarrollo de un agente IA en Python"], (
+        proyecto
+    )
     assert all(item["coincide_categoria"] for item in proyecto)
 
     tecnologia = memoria.buscar_conocimientos_hibridos(

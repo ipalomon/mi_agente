@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 
@@ -11,26 +10,14 @@ from memory import Memory
 memory = Memory()
 
 consultas = [
-    {
-        "consulta": "¿En qué estoy trabajando actualmente?",
-        "categoria": "proyecto"
-    },
-    {
-        "consulta": "¿Cuál es mi proyecto?",
-        "categoria": "proyecto"
-    },
-    {
-        "consulta": "¿Qué lenguaje de programación estoy utilizando?",
-        "categoria": "tecnologia"
-    },
-    {
-        "consulta": "¿Qué empresa proporciona mi modelo de lenguaje?",
-        "categoria": "proveedor"
-    },
+    {"consulta": "¿En qué estoy trabajando actualmente?", "categoria": "proyecto"},
+    {"consulta": "¿Cuál es mi proyecto?", "categoria": "proyecto"},
+    {"consulta": "¿Qué lenguaje de programación estoy utilizando?", "categoria": "tecnologia"},
+    {"consulta": "¿Qué empresa proporciona mi modelo de lenguaje?", "categoria": "proveedor"},
     {
         "consulta": "¿Qué quiero aprender para mejorar la memoria de mi agente?",
-        "categoria": "objetivo"
-    }
+        "categoria": "objetivo",
+    },
 ]
 
 for prueba in consultas:
@@ -39,10 +26,7 @@ for prueba in consultas:
     print("Categoría:", prueba["categoria"])
 
     resultados = memory.buscar_conocimientos_hibridos(
-        consulta=prueba["consulta"],
-        categoria=prueba["categoria"],
-        limite=3,
-        umbral=0.20
+        consulta=prueba["consulta"], categoria=prueba["categoria"], limite=3, umbral=0.20
     )
 
     for resultado in resultados:

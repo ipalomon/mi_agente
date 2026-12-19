@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 
@@ -18,13 +17,12 @@ consultas = [
     "¿Cuál es mi proyecto?",
     "¿Qué lenguaje de programación estoy utilizando?",
     "¿Qué empresa proporciona mi modelo de lenguaje?",
-    "¿Qué quiero aprender para mejorar la memoria de mi agente?"
+    "¿Qué quiero aprender para mejorar la memoria de mi agente?",
 ]
 
 umbrales = [0.10, 0.20, 0.30, 0.40]
 
 for consulta in consultas:
-
     print("\n" + "=" * 65)
     print(f"CONSULTA: {consulta}")
     print("=" * 65)
@@ -33,21 +31,13 @@ for consulta in consultas:
 
     print(f"Intención: {categoria}")
 
-    if categoria in {
-        "respuesta_invalida",
-        "json_invalido",
-        "ninguna"
-    }:
+    if categoria in {"respuesta_invalida", "json_invalido", "ninguna"}:
         print("No se puede realizar la recuperación.")
         continue
 
     for umbral in umbrales:
-
         resultados = memory.buscar_conocimientos_hibridos(
-            consulta=consulta,
-            categoria=categoria,
-            limite=4,
-            umbral=umbral
+            consulta=consulta, categoria=categoria, limite=4, umbral=umbral
         )
 
         print(f"\nUMBRAL: {umbral}")

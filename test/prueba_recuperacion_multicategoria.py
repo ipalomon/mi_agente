@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 
@@ -12,17 +11,10 @@ memory = Memory()
 
 consulta = "¿Cómo se relacionan mi proyecto, Python y Groq?"
 
-categorias = [
-    "proyecto",
-    "tecnologia",
-    "proveedor"
-]
+categorias = ["proyecto", "tecnologia", "proveedor"]
 
 resultados = memory.buscar_conocimientos_por_categorias(
-    consulta=consulta,
-    categorias=categorias,
-    limite_por_categoria=1,
-    umbral=0.20
+    consulta=consulta, categorias=categorias, limite_por_categoria=1, umbral=0.20
 )
 
 print("\nConocimientos recuperados:")

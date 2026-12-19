@@ -110,10 +110,12 @@ def prueba_sin_herramienta() -> None:
 
 
 def prueba_una_herramienta() -> None:
-    cliente = ClienteFalso([
-        _Mensaje(tool_calls=[_Llamada("c1", "calcular", {"expresion": "2+2"})]),
-        _Mensaje(content="El resultado es 4."),
-    ])
+    cliente = ClienteFalso(
+        [
+            _Mensaje(tool_calls=[_Llamada("c1", "calcular", {"expresion": "2+2"})]),
+            _Mensaje(content="El resultado es 4."),
+        ]
+    )
     contador = {"n": 0, "llamadas": []}
     agente_mod.ejecutar_herramienta = _ejecuciones(contador)
     agente = _agente(cliente)
@@ -131,16 +133,22 @@ def prueba_una_herramienta() -> None:
 
 
 def prueba_varias_y_cache() -> None:
-    cliente = ClienteFalso([
-        _Mensaje(tool_calls=[
-            _Llamada("b1", "buscar_web", {"consulta": "Precio del café"}),
-            _Llamada("c1", "calcular", {"expresion": "15*2"}),
-        ]),
-        _Mensaje(tool_calls=[
-            _Llamada("b2", "buscar_web", {"consulta": "  precio   del café "}),
-        ]),
-        _Mensaje(content="El doble de 15 es 30. El fragmento ya estaba."),
-    ])
+    cliente = ClienteFalso(
+        [
+            _Mensaje(
+                tool_calls=[
+                    _Llamada("b1", "buscar_web", {"consulta": "Precio del café"}),
+                    _Llamada("c1", "calcular", {"expresion": "15*2"}),
+                ]
+            ),
+            _Mensaje(
+                tool_calls=[
+                    _Llamada("b2", "buscar_web", {"consulta": "  precio   del café "}),
+                ]
+            ),
+            _Mensaje(content="El doble de 15 es 30. El fragmento ya estaba."),
+        ]
+    )
     contador = {"n": 0, "llamadas": []}
     agente_mod.ejecutar_herramienta = _ejecuciones(contador)
     agente = _agente(cliente)
@@ -152,9 +160,7 @@ def prueba_varias_y_cache() -> None:
     nombres = [nombre for nombre, _ in contador["llamadas"]]
     assert nombres == ["buscar_web", "calcular"], nombres
     contenidos_tool = [
-        mensaje["content"]
-        for mensaje in agente.mensajes
-        if mensaje["role"] == "tool"
+        mensaje["content"] for mensaje in agente.mensajes if mensaje["role"] == "tool"
     ]
     assert contenidos_tool[0] == contenidos_tool[2]
     assert "tools" in cliente.llamadas[0]

@@ -21,7 +21,6 @@ conocimientos = memory.cargar_conocimientos()
 print("\nComprobación de conocimientos:")
 
 for conocimiento in conocimientos:
-
     contenido = conocimiento["contenido"]
     embedding = conocimiento.get("embedding")
 

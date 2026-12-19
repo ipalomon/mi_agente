@@ -1,4 +1,3 @@
-
 """Pruebas de recuperación de conocimientos."""
 
 import sys
@@ -18,21 +17,17 @@ def ejecutar_pruebas():
     consultas = [
         "¿Qué proyecto estoy desarrollando?",
         "¿Qué lenguaje de programación utilizo?",
-        "¿Qué proveedor LLM utilizo?"
+        "¿Qué proveedor LLM utilizo?",
     ]
 
     for consulta in consultas:
-
         print(f"\nCONSULTA: {consulta}")
 
         resultados = agente.recuperar_conocimientos(consulta)
 
         if resultados:
             for conocimiento in resultados:
-                print(
-                    f"- {conocimiento['categoria']}: "
-                    f"{conocimiento['contenido']}"
-                )
+                print(f"- {conocimiento['categoria']}: {conocimiento['contenido']}")
         else:
             print("No se encontraron conocimientos.")
 

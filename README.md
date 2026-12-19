@@ -250,10 +250,7 @@ Utilizamos el SDK de OpenAI para comunicarnos con Groq.
 ```python
 from openai import OpenAI
 
-client = OpenAI(
-    api_key=os.getenv("GROQ_API_KEY"),
-    base_url=os.getenv("GROQ_BASE_URL")
-)
+client = OpenAI(api_key=os.getenv("GROQ_API_KEY"), base_url=os.getenv("GROQ_BASE_URL"))
 ```
 
 Aunque utilizamos la biblioteca `openai`, las peticiones se dirigen al servidor de Groq gracias a `base_url`.
@@ -267,10 +264,7 @@ openai/gpt-oss-120b
 La API utilizada es Chat Completions.
 
 ```python
-respuesta = client.chat.completions.create(
-    model=model,
-    messages=mensajes
-)
+respuesta = client.chat.completions.create(model=model, messages=mensajes)
 ```
 
 ## 8. Herramientas disponibles (Tools)
@@ -331,12 +325,10 @@ Estructura de una entrada del catálogo (ejemplo ilustrativo; los nombres exacto
         "description": "Evalúa una expresión matemática.",
         "parameters": {
             "type": "object",
-            "properties": {
-                "expresion": {"type": "string"}
-            },
-            "required": ["expresion"]
-        }
-    }
+            "properties": {"expresion": {"type": "string"}},
+            "required": ["expresion"],
+        },
+    },
 }
 ```
 

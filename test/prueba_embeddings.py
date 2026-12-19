@@ -1,16 +1,13 @@
-
 from sentence_transformers import SentenceTransformer, util
 
 # Cargamos el modelo multilingüe.
-modelo = SentenceTransformer(
-    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-)
+modelo = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 
 # Tres frases para comparar.
 frases = [
     "Estoy desarrollando un agente de inteligencia artificial.",
     "Estoy construyendo un asistente IA.",
-    "Me gusta cocinar paella."
+    "Me gusta cocinar paella.",
 ]
 
 # Convertimos las frases en embeddings.

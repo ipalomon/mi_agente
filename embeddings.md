@@ -39,7 +39,9 @@ Ejemplo con **Sentence‑Transformers** (funciona sin conexión a internet una v
 
 ```python
 from sentence_transformers import SentenceTransformer
-model = SentenceTransformer('all-MiniLM-L6-v2')
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
 
 def embed_text(text: str):
     return model.encode(text, normalize_embeddings=True)  # vector numpy de 384 dims
@@ -50,11 +52,9 @@ Si prefieres una API (p. ej., OpenAI):
 ```python
 import openai
 
+
 def embed_text_openai(text: str):
-    resp = openai.embeddings.create(
-        input=text,
-        model="text-embedding-ada-002"
-    )
+    resp = openai.embeddings.create(input=text, model="text-embedding-ada-002")
     return resp.data[0].embedding  # lista de 1536 floats
 ```
 
@@ -67,7 +67,9 @@ import faiss
 import numpy as np
 
 dim = 384  # o 1536 según el modelo
-index = faiss.IndexFlatL2(dim)  # distancia euclidiana; también puedes usar IndexFlatIP para coseno
+index = faiss.IndexFlatL2(
+    dim
+)  # distancia euclidiana; también puedes usar IndexFlatIP para coseno
 
 # Supongamos que tienes una lista de documentos
 docs = ["Primer documento...", "Segundo documento...", ...]
@@ -79,16 +81,13 @@ index.add(embs)  # agrega los vectores a la base
 #### Opción 2: **ChromaDB** (persistente, fácil de usar)
 ```python
 from chromadb import Client
+
 client = Client()
 collection = client.create_collection(name="memoria_agente")
 
 # Insertar documentos
 ids = [f"doc_{i}" for i in range(len(docs))]
-collection.add(
-    ids=ids,
-    documents=docs,
-    embeddings=embs.tolist()
-)
+collection.add(ids=ids, documents=docs, embeddings=embs.tolist())
 ```
 
 ### d) Recuperar fragmentos relevantes
@@ -104,11 +103,8 @@ Con **ChromaDB**:
 
 ```python
 def retrieve_chroma(query: str, k: int = 5):
-    results = collection.query(
-        query_texts=[query],
-        n_results=k
-    )
-    return results['documents'][0]  # lista de documentos
+    results = collection.query(query_texts=[query], n_results=k)
+    return results["documents"][0]  # lista de documentos
 ```
 
 ### e) Construir el prompt para el LLM
@@ -134,10 +130,11 @@ Luego envías el `prompt` a tu modelo Groq:
 ```python
 import groq  # asumiendo que tienes el SDK
 
+
 def get_response(prompt: str):
     resp = groq.ChatCompletion.create(
         model="llama3-70b-8192",  # ejemplo
-        messages=[{"role": "user", "content": prompt}]
+        messages=[{"role": "user", "content": prompt}],
     )
     return resp.choices[0].message.content
 ```
@@ -155,13 +152,17 @@ def get_response(prompt: str):
 ```python
 # 1. Preparar modelo de embeddings
 from sentence_transformers import SentenceTransformer
-embed_model = SentenceTransformer('all-MiniLM-L6-v2')
+
+embed_model = SentenceTransformer("all-MiniLM-L6-v2")
+
 
 def embed(text):
     return embed_model.encode(text, normalize_embeddings=True)
 
+
 # 2. Inicializar FAISS
 import faiss, numpy as np
+
 dim = 384
 index = faiss.IndexFlatIP(dim)
 
@@ -174,6 +175,7 @@ docs = [
 embs = np.stack([embed(d) for d in docs])
 index.add(embs)
 
+
 # 4. Función de consulta
 def answer(user_query):
     q_emb = embed(user_query).reshape(1, -1)
@@ -181,6 +183,7 @@ def answer(user_query):
     context = [docs[i] for i in I[0]]
     prompt = build_prompt(user_query, context)
     return get_response(prompt)
+
 
 # Uso
 print(answer("¿Cómo obtengo la hora actual dentro del agente?"))

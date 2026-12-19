@@ -65,7 +65,9 @@ def _evaluar_nodo(nodo: ast.AST) -> int | float:
         izquierda = _evaluar_nodo(nodo.left)
         derecha = _evaluar_nodo(nodo.right)
         # Una potencia enorme puede bloquear el proceso; se corta antes.
-        if isinstance(nodo.op, ast.Pow) and (abs(derecha) > 10 or abs(izquierda) > 1_000_000):
+        if isinstance(nodo.op, ast.Pow) and (
+            abs(derecha) > 10 or abs(izquierda) > 1_000_000
+        ):
             raise ValueError("potencia demasiado grande")
         return _OPERADORES[type(nodo.op)](izquierda, derecha)
 
