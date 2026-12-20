@@ -1,0 +1,4 @@
+# Dependencias de desarrollo (no necesarias para ejecutar el agente).
+# Versiones tomadas del entorno .venv donde se ejecutaron las pruebas (20-12-2026).
+pytest==9.2.0
+ruff==0.17.8

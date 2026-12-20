@@ -54,22 +54,29 @@ mi_agente/
 │
 ├── .venv/                  # Entorno virtual Python
 │
-├── data/                   # Datos persistentes (se crean al ejecutar si no existen)
-│   ├── conversation.json   # Historial de conversación
-│   └── knowledge.json      # Conocimientos persistentes y sus embeddings
+├── data/                   # Datos locales (ignorados por Git; se crean al ejecutar)
+│   └── .gitkeep            # Mantiene la carpeta en el repositorio
+│
+├── docs/
+│   └── notas-embeddings-antiguas.md  # Apuntes de aprendizaje (no describen la implementación actual)
+│
+├── tests/                  # Pruebas (test_memory.py y scripts check_*.py / test_*.py)
 │
 ├── main.py                 # Punto de entrada del programa
 ├── agent.py                # Lógica principal del agente
 ├── memory.py               # Memoria: guardado, carga y recuperación
 ├── tools.py                # Definición y ejecución de herramientas
+├── migrate_knowledge.py    # Migración puntual de las claves antiguas de knowledge.json
 │
 ├── .env                    # Variables de entorno y API Key (no se sube a Git)
+├── .env.example            # Plantilla de .env sin credenciales
 ├── .gitignore              # Archivos excluidos de Git
 ├── requirements.txt        # Dependencias del proyecto
+├── requirements-dev.txt    # Dependencias de desarrollo (pytest, ruff)
+├── pyproject.toml          # Configuración de ruff, pytest y mypy
 ├── README.md               # Documentación general
 ├── quickStart.md           # Guía rápida de instalación
-├── resumen_agente.md       # Resumen técnico del agente y la memoria
-└── embeddings.md           # Notas de aprendizaje sobre embeddings
+└── resumen_agente.md       # Resumen técnico del agente y la memoria
 ```
 
 ### Responsabilidad de cada archivo
@@ -226,22 +233,16 @@ base_url = os.getenv("GROQ_BASE_URL")
 
 ### Protección de credenciales y datos
 
-Crear el archivo `.gitignore`:
-
-```gitignore
-.env
-.venv/
-__pycache__/
-*.pyc
-```
-
-`data/conversation.json` y `data/knowledge.json` pueden contener información personal. Si el repositorio se va a compartir o hacer público, añade también:
+`.gitignore` excluye `.env`, `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.ruff_cache/` y `.mypy_cache/`. También excluye los datos locales, porque pueden contener información personal:
 
 ```gitignore
 data/*.json
+data/*.bak
 ```
 
-Antes del primer commit, comprueba con `git status` que `.env` no aparece en la lista.
+`data/conversation.json` y `data/knowledge.json` se crean al ejecutar el agente y no se versionan. La carpeta se mantiene en Git gracias a `data/.gitkeep`.
+
+Antes de cada commit, comprueba con `git status` que ni `.env` ni `data/*.json` aparecen en la lista.
 
 ## 7. Configuración del cliente Groq
 
@@ -470,6 +471,17 @@ salir
 ```
 
 La primera ejecución puede tardar más porque descarga los pesos del modelo de embeddings.
+
+### Pruebas
+
+Instalar las dependencias de desarrollo y ejecutar `pytest` desde la raíz:
+
+```powershell
+pip install -r requirements-dev.txt
+pytest
+```
+
+`pytest` ejecuta las pruebas de `tests/` que siguen su formato (por ahora, `test_memory.py`). Los scripts `tests/check_*.py` y `tests/test_loop.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; algunos de los `tests/test_*.py` llaman a Groq y necesitan `.env`.
 
 ## 13. Conceptos de inteligencia artificial aprendidos
 

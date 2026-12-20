@@ -1,9 +1,0 @@
-# Dependencias directas de mi_agente (Python 3.13)
-# Versiones tomadas de pip freeze en el entorno donde el agente funciona (19-12-2026).
-# Para actualizarlas despues de probar:
-#   pip freeze | findstr /i "openai python-dotenv ddgs tzdata sentence-transformers"
-ddgs==9.16.1
-openai==3.60.0
-python-dotenv==1.2.4
-sentence-transformers==6.3.0
-tzdata==2026.6

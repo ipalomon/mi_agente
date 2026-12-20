@@ -1,3 +1,11 @@
+> **Nota antigua (no vigente).** Este texto se guardó como apunte de aprendizaje cuando se
+> estudiaban los embeddings. Los ejemplos usan FAISS, ChromaDB, LangChain y el SDK `groq`,
+> que **no** son los del proyecto. La implementación actual está en `README.md` y
+> `resumen_agente.md`: `sentence-transformers` con `paraphrase-multilingual-MiniLM-L12-v2`,
+> similitud coseno con `util.cos_sim` y almacenamiento en JSON.
+
+---
+
  python main.py
 Loading weights: 100%|█████████████████████████████████████████████████████████████| 199/199 [00:00<00:00, 2940.87it/s]
 Agente listo. Escribe 'salir' para terminar.
