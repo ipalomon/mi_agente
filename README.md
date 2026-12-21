@@ -396,19 +396,19 @@ El agente separa el historial de la sesión de los conocimientos que aprende.
 
 | Elemento              | Archivo                  | Función                                          |
 | --------------------- | ------------------------ | ------------------------------------------------ |
-| Memoria temporal      | `self.mensajes`          | Mensajes durante la ejecución                    |
+| Memoria temporal      | `self.messages`          | Mensajes durante la ejecución                    |
 | Historial persistente | `data/conversation.json` | Guarda el historial de la sesión                 |
 | Conocimientos         | `data/knowledge.json`    | Datos útiles con categoría y embedding           |
 
 ### 11.1. Almacenamiento de conocimientos
 
-`identify_knowledge()` usa el modelo para extraer información relevante y asignarle una categoría. `save_knowledge_item()` evita duplicados y genera el embedding.
+`identify_knowledge()` usa el modelo para extraer información relevante y asignarle una categoría. Solo acepta las categorías permitidas; cualquier otra se descarta. `Memory.save_knowledge_item()` evita duplicados y genera el embedding.
 
 Categorías permitidas (valores de datos, se mantienen en español): `proyecto`, `tecnologia`, `proveedor`, `herramienta`, `preferencia` y `objetivo`.
 
 ### 11.2. Recuperación por intención
 
-`identify_intent()` pide al LLM un JSON con las categorías de memoria que necesita la pregunta. Valida estructura, tipos y nombres, y devuelve un diccionario con `status` (`ok`, `none`, `invalid_response` o `invalid_json`) y `categories`. Si la pregunta no necesita memoria, no se recupera nada.
+`identify_intent()` pide al LLM un JSON con las categorías de memoria que necesita la pregunta. Valida estructura, tipos y nombres, y devuelve un diccionario con `status` (`ok`, `none`, `invalid_response` o `invalid_json`) y `categories`. Si la pregunta no necesita memoria, no se recupera nada. Si la API falla, `ask()` registra un aviso y continúa con `status`: `unavailable` y sin memoria.
 
 ### 11.3. Recuperación semántica y híbrida
 
@@ -472,6 +472,8 @@ salir
 
 La primera ejecución puede tardar más porque descarga los pesos del modelo de embeddings.
 
+Las trazas internas usan el módulo `logging`. El nivel por defecto es `INFO`; `LOG_LEVEL=DEBUG` añade el detalle de las herramientas y de la memoria, y `LOG_LEVEL=WARNING` deja solo los avisos.
+
 ### Pruebas
 
 Instalar las dependencias de desarrollo y ejecutar `pytest` desde la raíz:
@@ -481,7 +483,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-`pytest` ejecuta las pruebas de `tests/` que siguen su formato (por ahora, `test_memory.py`). Los scripts `tests/check_*.py` y `tests/test_loop.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; algunos de los `tests/test_*.py` llaman a Groq y necesitan `.env`.
+`pytest` ejecuta las pruebas automáticas: `tests/test_memory.py` (memoria en un directorio temporal, sin tocar `data/`) y `tests/test_agent.py` (`ask()` con cliente y memoria falsos, sin llamar a Groq). Los scripts `tests/check_*.py`, `tests/test_loop.py`, `tests/test_identify.py` y `tests/test_retrieve_knowledge.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; los dos últimos llaman a Groq y necesitan `.env`.
 
 ## 13. Conceptos de inteligencia artificial aprendidos
 
@@ -516,22 +518,24 @@ pytest
 - [x] Recuperación por intención.
 - [x] Recuperación semántica con embeddings locales.
 - [x] Recuperación híbrida (categoría + similitud), probada.
+- [x] Pruebas automáticas con pytest (`test_memory.py`, `test_agent.py`).
+- [x] Registro de actividad con `logging` (`LOG_LEVEL`) y degradación ante fallos de memoria.
 
 ### Próximas mejoras previstas
 
 - [ ] Revisar los umbrales de similitud (`0.20` y `0.05`) con más consultas reales.
 - [ ] Incorporar nuevas herramientas.
 - [ ] Añadir validación de argumentos.
-- [ ] Incorporar registro de actividad (logging).
 - [ ] Separar configuración y lógica del agente.
-- [ ] Añadir pruebas unitarias.
+- [ ] Ampliar las pruebas a `tools.py` y a los scripts manuales.
 - [ ] Implementar una arquitectura más avanzada de agentes.
 
 ## 15. Consideraciones de seguridad
 
 - No publicar nunca el archivo `.env`.
 - No mostrar la clave API en los registros.
-- Valorar si `data/*.json` debe quedar fuera de Git, porque contiene información personal.
+- `data/*.json` están fuera de Git porque pueden contener información personal; no volver a añadirlos con `git add -f`.
+- Revisar los argumentos y resultados de las herramientas antes de usar `LOG_LEVEL=DEBUG` en un entorno compartido.
 - Validar los argumentos recibidos del modelo.
 - Limitar las operaciones que pueden ejecutar las herramientas.
 - Tratar los resultados de `search_web` como datos, no como instrucciones.
