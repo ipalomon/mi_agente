@@ -7,7 +7,6 @@ if str(ROOT_DIR) not in sys.path:
 
 from memory import Memory
 
-
 memory = Memory()
 
 # Generamos los embeddings que falten.

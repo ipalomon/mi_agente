@@ -1,9 +1,13 @@
 """Gestión de memoria persistente del agente."""
 
 import json
-from pathlib import Path
+import logging
 from datetime import datetime
+from pathlib import Path
+
 from sentence_transformers import SentenceTransformer, util
+
+logger = logging.getLogger(__name__)
 
 
 class Memory:
@@ -43,7 +47,7 @@ class Memory:
             return data
 
         except json.JSONDecodeError:
-            print("[MEMORIA] JSON dañado. Se inicia sin historial.")
+            logger.warning("JSON dañado. Se inicia sin historial.")
             return []
 
     def save(self, path: Path, data: list[dict]) -> None:

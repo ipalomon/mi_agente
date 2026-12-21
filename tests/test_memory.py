@@ -1,128 +1,90 @@
-"""Pruebas del sistema de memoria persistente."""
+"""Pruebas del sistema de memoria persistente en un directorio temporal."""
 
 import json
-import sys
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+import pytest
 
+import memory as memory_mod
 from memory import Memory
 
 
-# Utilizamos archivos independientes para no modificar
-# las conversaciones ni los conocimientos reales del agente.
-memory = Memory(
-    conversation_file=str(ROOT_DIR / "data" / "test_conversation.json"),
-    knowledge_file=str(ROOT_DIR / "data" / "test_knowledge.json"),
-)
+class _FakeEmbedding:
+    def tolist(self) -> list[float]:
+        return [1.0] + [0.0] * 383
 
 
-def test_save_and_load_conversation():
-    print("\nTEST 1: Memoria conversacional")
+class _FakeSentenceTransformer:
+    """Evita cargar el modelo real de embeddings durante las pruebas."""
 
+    def __init__(self, model_name: str) -> None:
+        self.model_name = model_name
+
+    def encode(self, text: str) -> _FakeEmbedding:
+        return _FakeEmbedding()
+
+
+@pytest.fixture
+def memory(tmp_path, monkeypatch) -> Memory:
+    monkeypatch.setattr(memory_mod, "SentenceTransformer", _FakeSentenceTransformer)
+    return Memory(
+        conversation_file=str(tmp_path / "conversation.json"),
+        knowledge_file=str(tmp_path / "knowledge.json"),
+    )
+
+
+def test_save_and_load_conversation(memory: Memory) -> None:
     messages = [
         {"role": "user", "content": "Hola, soy Carlos."},
         {"role": "assistant", "content": "¡Hola, Carlos!"},
     ]
 
     memory.save_conversation(messages)
-    result = memory.load_conversation()
 
-    assert result == messages
-
-    print("[OK] Conversación guardada y recuperada.")
+    assert memory.load_conversation() == messages
+    assert Path(memory.conversation_file).exists()
 
 
-def test_save_and_load_knowledge():
-    print("\nTEST 2: Memoria de conocimientos")
-
+def test_save_and_load_knowledge(memory: Memory) -> None:
     memory.save_knowledge_item("proyecto", "Desarrollo un agente IA en Python.")
-
     memory.save_knowledge_item("proveedor", "Utilizo Groq como proveedor LLM.")
 
-    knowledge_items = memory.load_knowledge()
+    items = memory.load_knowledge()
 
-    assert len(knowledge_items) == 2
+    assert len(items) == 2
+    assert items[0]["category"] == "proyecto"
+    assert items[1]["category"] == "proveedor"
+    assert items[0]["content"] == "Desarrollo un agente IA en Python."
+    assert items[0]["date"]
+    assert len(items[0]["embedding"]) == 384
 
-    assert knowledge_items[0]["category"] == "proyecto"
-    assert knowledge_items[1]["category"] == "proveedor"
 
-    print("[OK] Conocimientos guardados y recuperados.")
+def test_avoid_duplicates(memory: Memory) -> None:
+    memory.save_knowledge_item("proyecto", "Desarrollo un agente IA en Python.")
+    memory.save_knowledge_item("PROYECTO", "desarrollo un agente ia en python.")
+
+    assert len(memory.load_knowledge()) == 1
 
 
-def test_avoid_duplicates():
-    print("\nTEST 3: Control de duplicados")
-
+def test_json_files_are_valid(memory: Memory) -> None:
+    memory.save_conversation([{"role": "user", "content": "Hola."}])
     memory.save_knowledge_item("proyecto", "Desarrollo un agente IA en Python.")
 
-    knowledge_items = memory.load_knowledge()
-
-    assert len(knowledge_items) == 2
-
-    print("[OK] No se han guardado conocimientos duplicados.")
+    for path in (memory.conversation_file, memory.knowledge_file):
+        json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_json_files():
-    print("\nTEST 4: Comprobación de archivos")
-
-    conversation_file = ROOT_DIR / "data" / "test_conversation.json"
-    knowledge_file = ROOT_DIR / "data" / "test_knowledge.json"
-
-    assert conversation_file.exists()
-    assert knowledge_file.exists()
-
-    # Comprobamos que ambos archivos contienen JSON válido.
-    with conversation_file.open("r", encoding="utf-8") as file:
-        json.load(file)
-
-    with knowledge_file.open("r", encoding="utf-8") as file:
-        json.load(file)
-
-    print("[OK] Los dos archivos JSON existen y son válidos.")
+def test_missing_file_returns_empty_lists(memory: Memory) -> None:
+    assert memory.load_conversation() == []
+    assert memory.load_knowledge() == []
+    assert not Path(memory.conversation_file).exists()
+    assert not Path(memory.knowledge_file).exists()
 
 
-def test_missing_file():
-    print("\nTEST 5: Archivo inexistente")
+def test_corrupted_json_returns_empty_list(memory: Memory, caplog) -> None:
+    Path(memory.conversation_file).write_text("{roto", encoding="utf-8")
 
-    empty_memory = Memory(
-        conversation_file=str(ROOT_DIR / "data" / "no_existe.json"),
-        knowledge_file=str(ROOT_DIR / "data" / "no_existe_knowledge.json"),
-    )
+    with caplog.at_level("WARNING", logger="memory"):
+        assert memory.load_conversation() == []
 
-    assert empty_memory.load_conversation() == []
-    assert empty_memory.load_knowledge() == []
-
-    print("[OK] Los archivos inexistentes devuelven listas vacías.")
-
-
-def run_tests():
-    print("=" * 50)
-    print("PRUEBAS DEL SISTEMA DE MEMORIA")
-    print("=" * 50)
-
-    tests = [
-        test_save_and_load_conversation,
-        test_save_and_load_knowledge,
-        test_avoid_duplicates,
-        test_json_files,
-        test_missing_file,
-    ]
-
-    errors = 0
-
-    for test in tests:
-        try:
-            test()
-        except Exception as error:
-            errors += 1
-            print(f"[ERROR] {test.__name__}: {error}")
-
-    print("\n" + "=" * 50)
-    print(f"RESULTADO: {len(tests) - errors}/{len(tests)} pruebas superadas.")
-    print("=" * 50)
-
-
-if __name__ == "__main__":
-    run_tests()
+    assert "JSON dañado" in caplog.text

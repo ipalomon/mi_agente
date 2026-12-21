@@ -1,5 +1,6 @@
 """Punto de entrada: carga la clave y mantiene una conversación en consola."""
 
+import logging
 import os
 import sys
 
@@ -9,8 +10,12 @@ from agent import Agent
 
 
 def main() -> None:
-    # .env solo se lee aquí. El resto del programa usa variables ya cargadas.
+    # Cargamos .env antes de crear el agente.
     load_dotenv()
+    logging.basicConfig(
+        level=getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper(), logging.INFO),
+        format="%(levelname)s %(name)s: %(message)s",
+    )
     if not os.getenv("GROQ_API_KEY"):
         print("Falta GROQ_API_KEY. Copia .env.example a .env y escribe tu clave.")
         sys.exit(1)
