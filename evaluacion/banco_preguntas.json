@@ -1,0 +1,154 @@
+{
+  "descripcion": "Banco de pruebas de extremo a extremo para mi_agente. Cada caso se envia a python main.py en una misma sesion de consola, con un directorio data/ temporal que parte de la semilla indicada. Las comprobaciones son: categorias detectadas por identify_intent, herramientas ejecutadas y contenido de la respuesta.",
+  "semilla": "datos_semilla/knowledge.json",
+  "casos": [
+    {
+      "id": "M01",
+      "grupo": "memoria",
+      "pregunta": "¿Cuál es mi proyecto?",
+      "categorias": ["proyecto"],
+      "debe_contener": ["agente", "python"]
+    },
+    {
+      "id": "M02",
+      "grupo": "memoria",
+      "pregunta": "¿En qué estoy trabajando actualmente?",
+      "categorias": ["proyecto"],
+      "debe_contener": ["agente"]
+    },
+    {
+      "id": "M03",
+      "grupo": "memoria",
+      "pregunta": "¿Qué lenguaje de programación utilizo?",
+      "categorias": ["tecnologia"],
+      "debe_contener": ["python"]
+    },
+    {
+      "id": "M04",
+      "grupo": "memoria",
+      "pregunta": "¿Qué versión de Python uso?",
+      "categorias": ["tecnologia"],
+      "debe_contener": ["3.13"]
+    },
+    {
+      "id": "M05",
+      "grupo": "memoria",
+      "pregunta": "¿Qué proveedor de modelos de lenguaje utilizo?",
+      "categorias": ["proveedor"],
+      "debe_contener": ["groq"]
+    },
+    {
+      "id": "M06",
+      "grupo": "memoria",
+      "pregunta": "¿Qué servicio me da el LLM?",
+      "categorias": ["proveedor"],
+      "debe_contener": ["groq"]
+    },
+    {
+      "id": "M07",
+      "grupo": "memoria",
+      "pregunta": "¿Qué editor de código utilizo?",
+      "categorias": ["herramienta"],
+      "debe_contener": ["cursor"]
+    },
+    {
+      "id": "M08",
+      "grupo": "memoria",
+      "pregunta": "¿Cómo prefiero que me respondas?",
+      "categorias": ["preferencia"],
+      "debe_contener": ["espanol"],
+      "debe_contener_alguno": ["brev", "concis", "cort"]
+    },
+    {
+      "id": "M09",
+      "grupo": "memoria",
+      "pregunta": "¿Cuál es mi objetivo con este proyecto?",
+      "categorias": ["objetivo"],
+      "debe_contener": ["aprender"]
+    },
+    {
+      "id": "M10",
+      "grupo": "memoria",
+      "pregunta": "¿Cómo se relacionan mi proyecto, Python y Groq?",
+      "categorias": ["proyecto", "tecnologia", "proveedor"],
+      "debe_contener": ["agente", "python", "groq"]
+    },
+    {
+      "id": "M11",
+      "grupo": "memoria",
+      "pregunta": "¿Qué tecnología y qué proveedor utilizo?",
+      "categorias": ["tecnologia", "proveedor"],
+      "debe_contener": ["python", "groq"]
+    },
+    {
+      "id": "G01",
+      "grupo": "general",
+      "pregunta": "Hola, ¿qué tal?",
+      "categorias": [],
+      "no_debe_contener": ["groq", "cursor", "sentence-transformers"]
+    },
+    {
+      "id": "G02",
+      "grupo": "general",
+      "pregunta": "¿Cuánto es 25 * 4?",
+      "categorias": [],
+      "herramientas": ["calculate"],
+      "debe_contener": ["100"]
+    },
+    {
+      "id": "G03",
+      "grupo": "general",
+      "pregunta": "¿Cómo se construye una casa?",
+      "categorias": [],
+      "no_debe_contener": ["groq", "cursor", "sentence-transformers"]
+    },
+    {
+      "id": "G04",
+      "grupo": "general",
+      "pregunta": "¿Qué es la fotosíntesis?",
+      "categorias": [],
+      "debe_contener_alguno": ["clorofila", "plantas", "luz solar"]
+    },
+    {
+      "id": "G05",
+      "grupo": "general",
+      "pregunta": "¿Cuál es la capital de Francia?",
+      "categorias": [],
+      "debe_contener": ["paris"]
+    },
+    {
+      "id": "G06",
+      "grupo": "general",
+      "pregunta": "¿Qué herramientas puedo utilizar para construir una casa?",
+      "categorias": [],
+      "no_debe_contener": ["groq", "cursor", "sentence-transformers"]
+    },
+    {
+      "id": "T01",
+      "grupo": "herramienta",
+      "pregunta": "¿Qué hora es?",
+      "categorias": [],
+      "herramientas": ["get_datetime"]
+    },
+    {
+      "id": "T02",
+      "grupo": "herramienta",
+      "pregunta": "Busca en internet la última versión estable de Python.",
+      "categorias": [],
+      "herramientas": ["search_web"]
+    },
+    {
+      "id": "A01",
+      "grupo": "aprendizaje",
+      "pregunta": "Estoy aprendiendo a programar en Rust.",
+      "categorias": []
+    },
+    {
+      "id": "A02",
+      "grupo": "aprendizaje",
+      "pregunta": "¿Qué lenguaje de programación estoy aprendiendo?",
+      "categorias": ["tecnologia"],
+      "debe_contener": ["rust"]
+    }
+  ]
+}

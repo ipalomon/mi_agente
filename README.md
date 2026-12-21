@@ -60,7 +60,13 @@ mi_agente/
 ├── docs/
 │   └── notas-embeddings-antiguas.md  # Apuntes de aprendizaje (no describen la implementación actual)
 │
-├── tests/                  # Pruebas (test_memory.py y scripts check_*.py / test_*.py)
+├── evaluacion/             # Banco de pruebas de extremo a extremo contra main.py
+│   ├── banco_preguntas.json     # 21 casos con lo que se espera de cada uno
+│   ├── datos_semilla/knowledge.json  # Conocimientos de ejemplo con embeddings
+│   ├── ejecutar_banco.py        # Lanza main.py y evalua las respuestas
+│   └── LEEME.md                 # Como usar el banco
+│
+├── tests/                  # Pruebas automáticas y scripts manuales
 │
 ├── main.py                 # Punto de entrada del programa
 ├── agent.py                # Lógica principal del agente
@@ -483,7 +489,17 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-`pytest` ejecuta las pruebas automáticas: `tests/test_memory.py` (memoria en un directorio temporal, sin tocar `data/`) y `tests/test_agent.py` (`ask()` con cliente y memoria falsos, sin llamar a Groq). Los scripts `tests/check_*.py`, `tests/test_loop.py`, `tests/test_identify.py` y `tests/test_retrieve_knowledge.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; los dos últimos llaman a Groq y necesitan `.env`.
+`pytest` ejecuta las pruebas automáticas: `tests/test_memory.py` (memoria en un directorio temporal, sin tocar `data/`), `tests/test_agent.py` (`ask()` con cliente y memoria falsos, sin llamar a Groq) y `tests/test_banco_evaluacion.py` (utilidades del banco de evaluación, sin API). Los scripts `tests/check_*.py`, `tests/test_loop.py`, `tests/test_identify.py` y `tests/test_retrieve_knowledge.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; los dos últimos llaman a Groq y necesitan `.env`.
+
+**Banco de extremo a extremo.** Para probar el agente ejecutando `main.py` como lo haría una persona:
+
+```powershell
+python evaluacion/ejecutar_banco.py
+python evaluacion/ejecutar_banco.py --grupo memoria
+python evaluacion/ejecutar_banco.py --ids M01,G02,T01
+```
+
+Arranca `main.py` en un directorio temporal con una semilla de seis conocimientos (sin tocar tu `data/`), le envía 21 preguntas una a una y comprueba las categorías detectadas, las herramientas ejecutadas y las palabras clave de las respuestas. Una pasada completa consume unas 66 peticiones a Groq (el plan gratuito permite 100 al día): el banco acepta `--pausa` y filtros por grupo o ID. Detalles en `evaluacion/LEEME.md`.
 
 ## 13. Conceptos de inteligencia artificial aprendidos
 
@@ -523,7 +539,7 @@ pytest
 
 ### Próximas mejoras previstas
 
-- [ ] Revisar los umbrales de similitud (`0.20` y `0.05`) con más consultas reales.
+- [ ] Revisar los umbrales de similitud (`0.20` y `0.05`) con los resultados del banco de evaluación.
 - [ ] Incorporar nuevas herramientas.
 - [ ] Añadir validación de argumentos.
 - [ ] Separar configuración y lógica del agente.

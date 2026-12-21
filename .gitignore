@@ -8,3 +8,4 @@ __pycache__/
 # Datos locales del agente: pueden contener información personal.
 data/*.json
 data/*.bak
+evaluacion/resultados/

@@ -1,0 +1,121 @@
+# Banco de pruebas de extremo a extremo
+
+Este directorio sirve para probar el agente tal y como lo usa una persona:
+ejecutando `python main.py` y escribiendo preguntas en la consola. El banco
+automático hace exactamente eso: arranca `main.py` como subproceso, le envía
+las preguntas una a una por la entrada estándar y revisa las respuestas.
+
+## Contenido
+
+- `banco_preguntas.json`: 21 casos con la pregunta, las categorías de memoria
+  esperadas, las herramientas que debería ejecutar y palabras que deben (o no)
+  aparecer en la respuesta. Grupos: `memoria` (11), `general` (6),
+  `herramienta` (2) y `aprendizaje` (2).
+- `datos_semilla/knowledge.json`: seis conocimientos de ejemplo (uno por
+  categoría) con sus embeddings ya calculados. El banco no toca tus datos
+  reales de `data/`: los copia a un directorio temporal en cada ejecución.
+- `ejecutar_banco.py`: el lanzador. Arranca `main.py` una sola vez, pregunta
+  una a una y muestra el progreso.
+- `resultados/`: se crea al ejecutar el banco y guarda un `.json` y un `.md`
+  por ejecución. Está ignorado por Git.
+
+## Uso
+
+Desde la raíz del proyecto, con el entorno virtual activo:
+
+```powershell
+python evaluacion/ejecutar_banco.py
+```
+
+El script usa automáticamente el Python de `.venv` aunque lo llames desde
+fuera. Necesita `GROQ_API_KEY` en `.env` o en el entorno. La primera pregunta
+tarda ~30 s porque `main.py` carga el modelo de embeddings; después cada
+pregunta suele tardar unos segundos.
+
+Opciones útiles:
+
+```powershell
+# Solo un grupo: memoria, general, herramienta o aprendizaje
+python evaluacion/ejecutar_banco.py --grupo memoria
+
+# Unos pocos casos para una prueba rápida (incluye A01 y A02 juntos si pruebas aprendizaje)
+python evaluacion/ejecutar_banco.py --ids M01,G02,T01
+python evaluacion/ejecutar_banco.py --grupo memoria --limite 3
+
+# Esperar entre preguntas (útil si la API limita el ritmo de peticiones)
+python evaluacion/ejecutar_banco.py --pausa 2
+
+# Cambiar el tiempo máximo de la sesión (por defecto 1200 s) o no guardar resultado
+python evaluacion/ejecutar_banco.py --timeout 1800
+python evaluacion/ejecutar_banco.py --grupo general --sin-guardar
+```
+
+Mientras se ejecuta verás una línea por pregunta:
+
+```text
+  [1/21] M01 respondido (29 s)
+  [2/21] M02 respondido (31 s)
+```
+
+Código de salida: `0` si todos los casos pasan, `1` si alguno falla y `2` si
+faltan requisitos (por ejemplo, la clave de Groq). Si una pregunta se queda
+colgada y se agota `--timeout`, el lanzador mata el proceso e indica el caso
+en curso y las últimas líneas del agente.
+
+## Cuota de Groq
+
+Cada pregunta gasta unas **3 peticiones** al modelo: una para identificar
+conocimientos, otra para identificar la intención y otra para responder; las
+preguntas con herramientas suelen gastar una más. Una pasada completa de los
+21 casos ronda las **66 peticiones**.
+
+El plan gratuito de Groq permite **100 peticiones al día** por organización.
+Si se agota la cuota (error 429), las respuestas del agente serán mensajes de
+error y el banco las marcará como fallos. Para no quedarte sin cuota:
+
+- ejecuta grupos sueltos (`--grupo memoria`, `--grupo general`, ...) cuando
+  estés iterando;
+- usa `--ids` para una prueba de humo antes de lanzar todo;
+- añade `--pausa 2` si quieres espaciar las peticiones.
+
+## Qué comprueba cada caso
+
+| Campo del banco       | Comprobación                                                                 |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `categorias`          | Categorías devueltas por `identify_intent()` (se leen de la traza `DEBUG`)   |
+| `herramientas`        | Herramientas ejecutadas realmente (`calculate`, `get_datetime`, `search_web`)|
+| `debe_contener`       | Todas esas palabras aparecen en la respuesta (sin distinguir acentos/mayúsculas) |
+| `debe_contener_alguno`| Al menos una de esas palabras aparece en la respuesta                        |
+| `no_debe_contener`    | Ninguna de esas palabras aparece (por ejemplo, para detectar fugas de memoria) |
+| `respuesta_no_vacia`  | Siempre se comprueba que el agente responde algo                             |
+
+Para leer la intención y las herramientas, el lanzador fuerza `LOG_LEVEL=DEBUG`
+en el subproceso. El resto de la salida de `main.py` no se modifica.
+
+## Cómo se ejecuta por dentro
+
+```text
+ejecutar_banco.py
+  ├─ copia datos_semilla/knowledge.json a <temp>/data/knowledge.json
+  ├─ arranca: .venv\Scripts\python.exe main.py   (cwd = <temp>)
+  ├─ por cada caso escribe la pregunta por stdin y espera su respuesta
+  ├─ lee stdout: bloques "Tú: Agente: ..."
+  ├─ lee stderr (LOG_LEVEL=DEBUG): "Intención de memoria: {...}" y herramientas
+  └─ evalúa, imprime resumen y guarda evaluacion/resultados/resultado_<fecha>.{json,md}
+```
+
+Todas las preguntas van en la misma sesión, así que el historial de
+conversación crece igual que en un uso real. Si un caso de `aprendizaje` (A01
+guarda un dato y A02 lo pregunta) se ejecuta solo, incluye los dos.
+
+## Uso manual (sin lanzador)
+
+También puedes lanzar `python main.py` y escribir a mano las preguntas de
+`banco_preguntas.json`. Para probar la recuperación de memoria con datos
+controlados sin tocar tus datos reales:
+
+1. Copia `evaluacion/datos_semilla/knowledge.json` en `data/knowledge.json`
+   (haz antes una copia de tu `data/` si te importa su contenido).
+2. Ejecuta `python main.py` y pega las preguntas del banco una a una.
+3. Compara las respuestas con `categorias`, `debe_contener` y
+   `no_debe_contener`.
