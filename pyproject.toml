@@ -14,7 +14,7 @@ select = ["E", "F", "I", "B", "UP"]
 "tests/*" = ["E402"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["agent", "memory", "tools"]
+known-first-party = ["agent", "evaluacion", "memory", "tools"]
 
 [tool.mypy]
 ignore_missing_imports = true

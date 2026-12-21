@@ -66,6 +66,9 @@ fácil de mantener.
 -   `main.py`: punto de entrada por consola.
 -   `tests/`: pruebas automáticas de memoria y de `Agent.ask()`, además
     de scripts manuales del bucle y de la recuperación.
+-   `evaluacion/`: banco de pruebas de extremo a extremo que ejecuta
+    `main.py` como subproceso, con su semilla de conocimientos y su
+    informe de resultados.
 -   `data/knowledge.json`: almacena los conocimientos persistentes.
 -   `data/conversation.json`: guarda el historial de conversación de la
     sesión. Ambos archivos de `data/` son locales y no se versionan.
@@ -538,9 +541,18 @@ que no llaman a Groq ni cargan el modelo real de embeddings:
     degradación ante `APIError` en memoria o en el modelo).
 -   `tests/test_loop.py`: bucle de herramientas con cliente falso; es un
     script manual (`python tests/test_loop.py`).
+-   `tests/test_banco_evaluacion.py`: utilidades del banco de evaluación
+    (lectura de la salida de `main.py`, normalización y comprobaciones),
+    sin llamar a la API.
 
 Se ejecutan con `pip install -r requirements-dev.txt` y `pytest` desde la
 raíz del proyecto.
+
+Además, `evaluacion/ejecutar_banco.py` lanza `python main.py` como
+subproceso con 21 preguntas de extremo a extremo (memoria, generales,
+herramientas y aprendizaje) y guarda el informe en
+`evaluacion/resultados/`. No forma parte de `pytest` porque gasta cuota de
+la API.
 
 ## 14. Estado actual
 
