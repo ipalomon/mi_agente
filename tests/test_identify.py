@@ -1,4 +1,3 @@
-
 """Pruebas de identificación de conocimientos."""
 
 import sys
@@ -11,36 +10,31 @@ if str(ROOT_DIR) not in sys.path:
 from agent import Agent
 
 
-def ejecutar_pruebas():
+def run_tests():
 
-    agente = Agent()
+    agent = Agent()
 
-    mensajes = [
+    messages = [
         "Hola, ¿qué tal?",
         "Estoy desarrollando un agente IA en Python.",
         "Utilizo Groq como proveedor LLM y Python 3.13.",
-        "¿Qué hora es?"
+        "¿Qué hora es?",
     ]
 
-    for mensaje in mensajes:
-
+    for message in messages:
         print("\n" + "=" * 60)
-        print(f"MENSAJE: {mensaje}")
+        print(f"MENSAJE: {message}")
         print("=" * 60)
 
         try:
-            conocimientos = agente.identificar_conocimientos(mensaje)
+            knowledge_items = agent.identify_knowledge(message)
 
-            if conocimientos:
+            if knowledge_items:
                 print("CONOCIMIENTOS DETECTADOS:")
 
-                for conocimiento in conocimientos:
-                    print(
-                        f"- Categoría: {conocimiento['categoria']}"
-                    )
-                    print(
-                        f"  Contenido: {conocimiento['contenido']}"
-                    )
+                for knowledge_item in knowledge_items:
+                    print(f"- Categoría: {knowledge_item['category']}")
+                    print(f"  Contenido: {knowledge_item['content']}")
             else:
                 print("No se han identificado conocimientos.")
 
@@ -49,4 +43,4 @@ def ejecutar_pruebas():
 
 
 if __name__ == "__main__":
-    ejecutar_pruebas()
+    run_tests()

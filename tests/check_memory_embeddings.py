@@ -7,12 +7,12 @@ if str(ROOT_DIR) not in sys.path:
 
 from memory import Memory
 
-memoria = Memory()
+memory = Memory()
 
-texto = "Estoy desarrollando un agente de inteligencia artificial."
+text = "Estoy desarrollando un agente de inteligencia artificial."
 
-embedding = memoria.generar_embedding(texto)
+embedding = memory.generate_embedding(text)
 
-print("Texto:", texto)
+print("Texto:", text)
 print("Dimensiones:", len(embedding))
 print("Primeros 5 valores:", embedding[:5])

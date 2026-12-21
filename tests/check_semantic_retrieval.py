@@ -7,7 +7,6 @@ if str(ROOT_DIR) not in sys.path:
 
 from memory import Memory
 
-
 memory = Memory()
 
 """consultas = [
@@ -17,28 +16,23 @@ memory = Memory()
     "¿Qué quiero aprender para mejorar la memoria de mi agente?"
 ]"""
 
-consultas = [
+queries = [
     "¿En qué estoy trabajando actualmente?",
     "¿Cuál es mi proyecto?",
     "¿Qué proyecto estoy desarrollando?",
     "¿Qué lenguaje de programación estoy utilizando?",
     "¿Qué empresa proporciona mi modelo de lenguaje?",
-    "¿Qué quiero aprender para mejorar la memoria de mi agente?"
+    "¿Qué quiero aprender para mejorar la memoria de mi agente?",
 ]
 
-for consulta in consultas:
-
+for query in queries:
     print("\n" + "=" * 60)
-    print(f"CONSULTA: {consulta}")
+    print(f"CONSULTA: {query}")
     print("=" * 60)
 
-    resultados = memory.buscar_conocimientos_semanticos(
-        consulta,
-        limite=4
-    )
+    results = memory.search_semantic_knowledge(query, limit=4)
 
-    for resultado in resultados:
-
-        print(f"\nCategoría: {resultado['categoria']}")
-        print(f"Conocimiento: {resultado['contenido']}")
-        print(f"Similitud: {resultado['similitud']:.4f}")
+    for result in results:
+        print(f"\nCategoría: {result['category']}")
+        print(f"Conocimiento: {result['content']}")
+        print(f"Similitud: {result['similarity']:.4f}")

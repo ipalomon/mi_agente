@@ -33,10 +33,13 @@ configuración del proveedor sin modificar la lógica principal.
 
 **Cómo se hace**
 
--   Python 3.13.3.
--   Entorno virtual `.venv`.
+-   Python 3.13.3 y entorno virtual `.venv`.
 -   SDK `openai`, utilizado con la API compatible de Groq.
 -   `python-dotenv` para leer variables del fichero `.env`.
+-   `sentence-transformers` para los embeddings locales (384 dimensiones).
+-   `ddgs` para la búsqueda web y `tzdata` para las zonas horarias.
+-   `pytest` y `ruff` como dependencias de desarrollo
+    (`requirements-dev.txt`).
 -   Modelo configurado mediante `GROQ_MODEL`, actualmente
     `openai/gpt-oss-120b`.
 -   Dirección del servicio mediante `GROQ_BASE_URL`.
@@ -60,11 +63,20 @@ fácil de mantener.
     herramientas.
 -   `memory.py`: guarda, carga y recupera conocimientos e historial.
 -   `tools.py`: contiene las herramientas disponibles.
+-   `main.py`: punto de entrada por consola.
+-   `tests/`: pruebas automáticas de memoria y de `Agent.ask()`, además
+    de scripts manuales del bucle y de la recuperación.
 -   `data/knowledge.json`: almacena los conocimientos persistentes.
 -   `data/conversation.json`: guarda el historial de conversación de la
-    sesión.
+    sesión. Ambos archivos de `data/` son locales y no se versionan.
+-   `docs/notas-embeddings-antiguas.md`: apuntes de aprendizaje que no
+    describen la implementación actual.
 -   `.env`: contiene la configuración privada.
--   `requirements.txt`: declara las dependencias del proyecto.
+-   `requirements.txt`: declara las dependencias de ejecución;
+    `requirements-dev.txt`, las de desarrollo.
+-   `pyproject.toml`: configura pytest, ruff y mypy.
+-   `migrate_knowledge.py`: migración puntual de las claves antiguas de
+    `knowledge.json`.
 
 ## 4. Conexión con el LLM
 
@@ -99,11 +111,11 @@ limitarse a generar texto.
 
 Se han definido tres herramientas:
 
--   `calcular`: evalúa expresiones matemáticas mediante un árbol AST y
+-   `calculate`: evalúa expresiones matemáticas mediante un árbol AST y
     una lista permitida de operaciones; no utiliza `eval`.
--   `fecha_hora`: devuelve fecha y hora, con soporte de zonas horarias
+-   `get_datetime`: devuelve fecha y hora, con soporte de zonas horarias
     mediante `ZoneInfo`.
--   `buscar_web`: realiza búsquedas web y devuelve títulos, enlaces y
+-   `search_web`: realiza búsquedas web y devuelve títulos, enlaces y
     fragmentos.
 
 El modelo selecciona las herramientas mediante `tools=OPENAI_TOOLS` y
@@ -168,21 +180,26 @@ Para permitir que el agente realice varios pasos antes de responder.
 
 **Cómo se hace**
 
-El método `_bucle()` llama al LLM, comprueba si existen solicitudes de
+El método `_loop()` llama al LLM, comprueba si existen solicitudes de
 herramientas, las ejecuta y devuelve los resultados al modelo. Se
-estableció `MAX_ITERACIONES = 5` como límite de seguridad.
+estableció `MAX_ITERATIONS = 5` como límite de seguridad.
 
 Para mantener la secuencia correcta con Groq, se añade al contexto el
 mensaje del asistente que contiene las solicitudes de herramientas antes
 de incorporar las respuestas `role: tool`.
 
-**Estado y mejora pendiente**
+**Estado**
 
-En las pruebas se observaron búsquedas web repetidas y, en una
-ejecución, se alcanzó el límite de iteraciones sin respuesta final.
-Conviene revisar las instrucciones de búsqueda y el tratamiento de
-resultados. `buscar_web` devuelve fragmentos y enlaces, pero no abre ni
-lee las páginas enlazadas.
+Las instrucciones usan los nombres reales `get_datetime`, `calculate` y
+`search_web`, y piden responder con los fragmentos de `search_web` sin
+repetir una búsqueda equivalente. El bucle reutiliza el resultado si la
+misma herramienta vuelve con los mismos argumentos, y reserva la última
+iteración para una llamada sin herramientas, de modo que el modelo
+redacte la respuesta con lo ya obtenido.
+
+`search_web` sigue devolviendo títulos, enlaces y fragmentos. No abre ni
+lee las páginas. Una herramienta de lectura solo se plantea si una
+prueba real no puede responderse con esos fragmentos.
 
 ## 7. Memoria persistente
 
@@ -257,8 +274,10 @@ conocimientos recuperables posteriormente.
 
 **Cómo se hace**
 
-`identificar_conocimientos()` utiliza el modelo para extraer
-conocimientos y asignarles categorías. `guardar_conocimiento()` evita
+`identify_knowledge()` utiliza el modelo para extraer conocimientos y
+asignarles categorías. Solo acepta las categorías permitidas
+(`proyecto`, `tecnologia`, `proveedor`, `herramienta`, `preferencia` y
+`objetivo`); las demás se descartan. `Memory.save_knowledge_item()` evita
 duplicados y genera el embedding correspondiente.
 
 Entre los conocimientos utilizados en las pruebas están:
@@ -283,7 +302,7 @@ preguntas generales.
 
 **Cómo se hace**
 
-`identificar_intencion()` solicita al LLM un JSON con una lista de
+`identify_intent()` solicita al LLM un JSON con una lista de
 categorías. Las categorías permitidas son `proyecto`, `tecnologia`,
 `proveedor`, `herramienta`, `preferencia` y `objetivo`.
 
@@ -291,9 +310,11 @@ El método valida la estructura JSON, los tipos y los nombres de las
 categorías. Distingue estos estados:
 
 -   `ok`: se han identificado una o varias categorías.
--   `ninguna`: la pregunta no necesita recuperar memoria.
--   `respuesta_invalida`: la estructura o los datos no son válidos.
--   `json_invalido`: el modelo no ha devuelto JSON válido.
+-   `none`: la pregunta no necesita recuperar memoria.
+-   `invalid_response`: la estructura o los datos no son válidos.
+-   `invalid_json`: el modelo no ha devuelto JSON válido.
+-   `unavailable`: no se pudo consultar el modelo; `ask()` continúa sin
+    recuperar memoria.
 
 La instrucción principal del clasificador es decidir si necesita
 información previamente almacenada sobre el usuario, no clasificar
@@ -307,7 +328,7 @@ simplemente el tema general de la pregunta.
 └──────────────┬───────────────┘
                ▼
 ┌──────────────────────────────┐
-│ identificar_intencion()      │
+│ identify_intent()            │
 └──────────────┬───────────────┘
                ▼
         ◇ ¿JSON válido? ◇
@@ -373,15 +394,17 @@ umbral habitual, pero sigue siendo suficiente.
 
 **Cómo se hace**
 
-`buscar_conocimientos_hibridos()`:
+`search_hybrid_knowledge()`:
 
 1.  Calcula la similitud entre la consulta y los conocimientos que
     tienen embeddings válidos.
-2.  Aplica el umbral normal de `0.20`.
-3.  Comprueba si hay resultados de la categoría solicitada.
-4.  Si no los hay, aplica un fallback y recupera el mejor conocimiento
-    de esa categoría si alcanza `0.05`.
-5.  Ordena los resultados priorizando la categoría y la similitud.
+2.  Se queda solo con la categoría solicitada y aplica el umbral normal
+    de `0.20`. Un conocimiento de otra categoría no entra, aunque su
+    similitud sea mayor.
+3.  Si esa categoría no tiene ningún resultado por encima de `0.20`,
+    aplica un fallback y recupera el mejor conocimiento de esa misma
+    categoría si alcanza `0.05`.
+4.  Ordena los resultados de la categoría por similitud.
 
 Los umbrales son valores experimentales del proyecto, no valores
 universales:
@@ -391,7 +414,7 @@ universales:
     fallback.
 -   `< 0.05`: no se recupera mediante ese fallback.
 
-`buscar_conocimientos_por_categorias()` coordina la búsqueda para varias
+`search_knowledge_by_categories()` coordina la búsqueda para varias
 categorías, limita los resultados por categoría y elimina duplicados.
 
 ### Flujo de recuperación híbrida
@@ -445,13 +468,20 @@ resultados recuperados en parte permanente del historial conversacional.
 
 **Cómo se hace**
 
-`preguntar()` crea una copia temporal de los mensajes. Si hay
-conocimientos recuperados, los inserta como un mensaje de sistema en esa
-copia. Después ejecuta `_bucle()` y restaura el historial original en un
-bloque `finally`.
+`ask()` crea una copia temporal de los mensajes. Si hay conocimientos
+recuperados, los inserta como un mensaje de sistema en esa copia.
+Después ejecuta `_loop()` y restaura el historial original en un bloque
+`finally`.
 
 El historial de conversación se guarda por separado; los conocimientos
 persistentes permanecen en `knowledge.json`.
+
+`ask()` guarda la conversación una sola vez, al final del turno. Si falla
+la identificación de conocimientos o de intención con un `APIError`, se
+registra un aviso y se responde igualmente sin memoria nueva. Las trazas
+usan el módulo `logging` (nivel configurable con `LOG_LEVEL`, por defecto
+`INFO`); en `DEBUG` se registran los argumentos de las herramientas, no el
+historial completo.
 
 ## 13. Pruebas realizadas
 
@@ -493,33 +523,71 @@ Resultado: el clasificador acertó las cinco pruebas realizadas. Esto
 valida los casos probados, pero no demuestra que el clasificador sea
 perfecto para cualquier consulta.
 
-## 14. Estado actual y siguientes pasos
+### Pruebas automatizadas
+
+Además de esas pruebas manuales, el proyecto incluye pruebas automáticas
+que no llaman a Groq ni cargan el modelo real de embeddings:
+
+-   `tests/test_memory.py`: guardado y carga de conversación y
+    conocimientos, control de duplicados, JSON válido, archivos
+    inexistentes y JSON dañado. Cada prueba usa un directorio temporal
+    (`tmp_path`), así que no toca `data/`.
+-   `tests/test_agent.py`: flujo completo de `ask()` con un cliente falso
+    (un solo guardado por turno, inyección temporal de la memoria,
+    categorías inválidas descartadas, estados de `identify_intent()` y
+    degradación ante `APIError` en memoria o en el modelo).
+-   `tests/test_loop.py`: bucle de herramientas con cliente falso; es un
+    script manual (`python tests/test_loop.py`).
+
+Se ejecutan con `pip install -r requirements-dev.txt` y `pytest` desde la
+raíz del proyecto.
+
+## 14. Estado actual
 
 **Qué vamos a hacer**
 
-Consolidar el funcionamiento del bucle de herramientas y continuar
-mejorando la recuperación de memoria mediante pruebas controladas.
+Dejar cerrado el bucle de herramientas, el filtro de la recuperación
+híbrida y el endurecimiento de `ask()`, sin cambiar los umbrales
+semánticos.
 
 **Para qué sirve**
 
-Para evitar llamadas redundantes, reducir el riesgo de alcanzar el
-límite de iteraciones y mejorar la calidad de las respuestas.
+Para que una cadena de herramientas termine en una respuesta, para que
+la memoria recuperada pertenezca a las categorías que la pregunta
+necesita y para que un fallo de la memoria no impida responder.
 
 **Cómo se hace**
 
-Orden recomendado:
+-   Las instrucciones nombran `get_datetime`, `calculate` y `search_web`.
+    Tras una búsqueda con resultados, el modelo debe responder con los
+    fragmentos y no repetir una consulta equivalente.
+-   `_loop()` guarda el resultado de cada llamada por nombre y
+    argumentos normalizados. Si el modelo la repite, reutiliza ese
+    resultado y no vuelve a ejecutar la herramienta.
+-   La última de las `MAX_ITERATIONS` no ofrece herramientas. El modelo
+    redacta la respuesta con lo que ya tiene. El aviso de límite solo
+    aparece si esa llamada tampoco devuelve texto.
+-   `search_web` no abre páginas. Leer el contenido enlazado queda fuera
+    de este cierre: solo se añadiría si una prueba real no pudiera
+    responderse con los fragmentos.
+-   `search_hybrid_knowledge()` devuelve únicamente la categoría pedida,
+    tanto en el umbral `0.20` como en el respaldo `0.05`. Esos dos
+    valores no se han modificado.
+-   `retrieve_knowledge()` usa el mismo camino que `ask()`:
+    `identify_intent()` y `search_knowledge_by_categories()`.
+-   `identify_knowledge()` normaliza la categoría y la valida contra la
+    lista permitida; los conocimientos con categorías inventadas se
+    descartan antes de guardarse.
+-   `ask()` captura `APIError` en las llamadas de memoria: registra un
+    aviso y responde sin conocimientos nuevos ni recuperados.
+-   `ask()` guarda la conversación una sola vez, al final del turno. Se
+    eliminó el método `save_knowledge()` y la carga inicial de
+    conocimientos en `__init__`, que ya no se usaban.
+-   Los mensajes de depuración pasan por `logging` en lugar de `print`;
+    el historial completo ya no se vuelca en consola.
 
-1.  Revisar `_bucle()` y las instrucciones que guían las búsquedas.
-2.  Evitar repetir búsquedas equivalentes si ya hay resultados útiles.
-3.  Decidir si basta con los fragmentos de `buscar_web` o si hace falta
-    una herramienta para abrir y leer páginas.
-4.  Probar preguntas que requieran una herramienta, varias herramientas
-    y ninguna herramienta.
-5.  Seguir evaluando los umbrales semánticos con ejemplos reales antes
-    de ajustarlos.
-6.  Revisar si la recuperación híbrida debe limitar todos sus resultados
-    a las categorías solicitadas.
-
-**Estado conocido:** la clasificación por intención y la recuperación
-multicategoría han superado las pruebas descritas. La mejora del bucle
-de herramientas sigue pendiente de revisión.
+**Estado conocido:** la clasificación por intención, la recuperación por
+categorías, el bucle de herramientas y el endurecimiento de `ask()` están
+cubiertos por las pruebas automáticas (`pytest`) y por los scripts
+manuales. Los umbrales `0.20` y `0.05` siguen siendo experimentales y no
+se ajustan hasta revisarlos con más consultas reales.

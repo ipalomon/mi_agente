@@ -1,5 +1,10 @@
 .env
-__pycache__/
-*.py[cod]
 .venv/
-venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# Datos locales del agente: pueden contener información personal.
+data/*.json
+data/*.bak

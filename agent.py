@@ -7,49 +7,51 @@ responda con texto.
 """
 
 import json
+import logging
 import os
 
 from dotenv import load_dotenv
+from openai import APIError, OpenAI
+
+from memory import Memory
+from tools import OPENAI_TOOLS, execute_tool
 
 load_dotenv()
 
-from openai import APIError, OpenAI
+logger = logging.getLogger(__name__)
 
-from tools import OPENAI_TOOLS, ejecutar_herramienta
-
-from memory import Memory
+# Categorías válidas para la memoria de conocimientos.
+VALID_CATEGORIES = frozenset(
+    {"proyecto", "tecnologia", "proveedor", "herramienta", "preferencia", "objetivo"}
+)
 
 # Tope para que una cadena de herramientas no se quede dando vueltas.
-MAX_ITERACIONES = 5
+MAX_ITERATIONS = 5
 
 
-_INSTRUCCIONES = (
+_INSTRUCTIONS = (
     "Eres un asistente que responde en español. "
-
     # MODIFICADO: obligamos a utilizar la calculadora.
     "Siempre que el usuario solicite una operación matemática, "
-    "debes utilizar obligatoriamente la herramienta calcular. "
+    "debes utilizar obligatoriamente la herramienta calculate. "
     "Esto incluye operaciones sencillas como 2*3, 5+4 o 10/2, "
     "aunque puedas resolverlas mentalmente. "
     "No calcules el resultado por tu cuenta. "
-
-    "Utiliza obtener_fecha_hora cuando necesites consultar "
+    "Utiliza get_datetime cuando necesites consultar "
     "la fecha o la hora actual. "
-
-    "Utiliza buscar_web cuando necesites información actual de Internet. "
-
+    "Utiliza search_web cuando necesites información actual de Internet. "
+    "Esa herramienta devuelve títulos, enlaces y fragmentos; no abre las páginas. "
+    "Cuando ya tengas resultados útiles, responde con ellos y no repitas "
+    "una búsqueda equivalente. "
     "Cuando recibas el resultado de una herramienta, "
     "utilízalo para redactar la respuesta al usuario. "
-
     "Si una herramienta devuelve un error, explícalo "
     "y no inventes el resultado. "
-
     "Si no necesitas ninguna herramienta, responde directamente."
 )
 
 
-
-_INSTRUCCIONES_MEMORIA = """
+_MEMORY_INSTRUCTIONS = """
 Eres un sistema especializado en identificar conocimientos
 útiles para futuras conversaciones.
 
@@ -112,10 +114,10 @@ sin Markdown y sin bloques de código.
 La estructura debe ser:
 
 {
-    "conocimientos": [
+    "knowledge_items": [
         {
-            "categoria": "proyecto",
-            "contenido": "Descripción concreta del conocimiento"
+            "category": "proyecto",
+            "content": "Descripción concreta del conocimiento"
         }
     ]
 }
@@ -123,18 +125,13 @@ La estructura debe ser:
 Si no existe información relevante, devuelve:
 
 {
-    "conocimientos": []
+    "knowledge_items": []
 }
 """
 
 
-
 class Agent:
-    def __init__(
-        self,
-        client: OpenAI | None = None,
-        model: str | None = None
-        ) -> None: 
+    def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None:
 
         # CONEXIÓN CON GROQ
         # MODIFICADO anteriormente:
@@ -146,280 +143,275 @@ class Agent:
         )
         self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         self.memory = Memory()
-        self.mensajes: list[dict] = [{"role": "system", "content": _INSTRUCCIONES}]
-        
-        # Cargamos los conocimientos persistentes.
-        self.conocimientos = self.memory.cargar_conocimientos()
+        self.messages: list[dict] = [{"role": "system", "content": _INSTRUCTIONS}]
 
-
-    def preguntar(self, texto: str) -> str:
+    def ask(self, text: str) -> str:
         """Gestiona la pregunta y utiliza la memoria persistente."""
 
         # 1. Añadimos el mensaje del usuario al historial.
-        self.mensajes.append({
-            "role": "user",
-            "content": texto
-        })
+        self.messages.append({"role": "user", "content": text})
 
         # 2. Identificamos nuevos conocimientos en el mensaje.
-        nuevos_conocimientos = self.identificar_conocimientos(texto)
+        #    Si la llamada de memoria falla, seguimos respondiendo sin ellos.
+        try:
+            new_knowledge_items = self.identify_knowledge(text)
+        except APIError as exc:
+            logger.warning("No se pudo actualizar la memoria: %s", exc)
+            new_knowledge_items = []
 
         # 3. Guardamos los conocimientos identificados.
-        for conocimiento in nuevos_conocimientos:
-            self.memory.guardar_conocimiento(
-                categoria=conocimiento["categoria"],
-                contenido=conocimiento["contenido"]
+        for knowledge_item in new_knowledge_items:
+            self.memory.save_knowledge_item(
+                category=knowledge_item["category"], content=knowledge_item["content"]
             )
 
         # 4. Identificamos las categorías necesarias.
-        resultado = self.identificar_intencion(texto)
+        try:
+            result = self.identify_intent(text)
+        except APIError as exc:
+            logger.warning("No se pudo identificar la intención de memoria: %s", exc)
+            result = {"status": "unavailable", "categories": []}
 
         # 5. Recuperamos conocimientos de todas las categorías.
-        conocimientos = []
+        knowledge_items = []
 
-        if resultado["estado"] == "ok":
-            categorias = resultado["categorias"]
+        if result["status"] == "ok":
+            categories = result["categories"]
 
-            conocimientos = self.memory.buscar_conocimientos_por_categorias(
-                consulta=texto,
-                categorias=categorias,
-                limite_por_categoria=1,
-                umbral=0.20
+            knowledge_items = self.memory.search_knowledge_by_categories(
+                query=text,
+                categories=categories,
+                limit_per_category=1,
+                threshold=0.20,
             )
 
-        print("[DEBUG] Categorías identificadas:", resultado)
-        print("[DEBUG] Conocimientos recuperados:", conocimientos)
+        logger.debug("Intención de memoria: %s", result)
+        logger.debug("Conocimientos recuperados: %d", len(knowledge_items))
 
         # 6. Creamos una copia temporal del historial.
-        mensajes_originales = self.mensajes
-        mensajes_temporales = self.mensajes.copy()
+        original_messages = self.messages
+        temporary_messages = self.messages.copy()
 
         # 7. Incorporamos los conocimientos a la copia temporal.
-        if conocimientos:
-            contexto = "\n".join(
-                f"- {conocimiento['categoria']}: "
-                f"{conocimiento['contenido']}"
-                for conocimiento in conocimientos
+        if knowledge_items:
+            context = "\n".join(
+                f"- {knowledge_item['category']}: {knowledge_item['content']}"
+                for knowledge_item in knowledge_items
             )
 
-            mensajes_temporales.insert(1, {
-                "role": "system",
-                "content": (
-                    "Información relevante recuperada de tu memoria:\n"
-                    f"{contexto}\n\n"
-                    "Utiliza esta información únicamente cuando "
-                    "sea relevante para responder al usuario."
-                )
-            })
+            temporary_messages.insert(
+                1,
+                {
+                    "role": "system",
+                    "content": (
+                        "Información relevante recuperada de tu memoria:\n"
+                        f"{context}\n\n"
+                        "Utiliza esta información únicamente cuando "
+                        "sea relevante para responder al usuario."
+                    ),
+                },
+            )
 
-        # 8. Guardamos el historial sin los mensajes temporales.
-        self.memory.guardar_conversacion(self.mensajes[1:])
-
-        # 9. Ejecutamos el ciclo normal del agente.
+        # 8. Ejecutamos el ciclo normal del agente y restauramos el historial.
         try:
-            self.mensajes = mensajes_temporales
-            respuesta = self._bucle()
-            print("[DEBUG] Respuesta recibida:", repr(respuesta))
-
+            self.messages = temporary_messages
+            response = self._loop()
         except APIError as exc:
-            respuesta = f"No se pudo contactar con el modelo: {exc}"
-
+            logger.warning("No se pudo contactar con el modelo: %s", exc)
+            response = f"No se pudo contactar con el modelo: {exc}"
         finally:
-            # Restauramos siempre el historial permanente.
-            self.mensajes = mensajes_originales
+            self.messages = original_messages
 
-        # 10. Añadimos la respuesta al historial permanente.
-        self.mensajes.append({
-            "role": "assistant",
-            "content": respuesta
-        })
+        # 9. Añadimos la respuesta y guardamos la conversación una sola vez.
+        self.messages.append({"role": "assistant", "content": response})
+        self.memory.save_conversation(self.messages[1:])
 
-        # 11. Guardamos la conversación completa.
-        self.memory.guardar_conversacion(self.mensajes[1:])
+        return response
 
-        return respuesta
+    def _loop(self) -> str:
+        """Una iteración = una llamada al modelo, más las herramientas que pida.
 
-  
-    def _bucle(self) -> str:
-        """Una iteración = una llamada al modelo, más las herramientas que pida."""
-        for _ in range(MAX_ITERACIONES):
-            print("\n[DEBUG] Mensajes enviados al modelo:")
+        La última iteración no ofrece herramientas: el modelo redacta la
+        respuesta con los resultados ya obtenidos. Si repite la misma
+        llamada, se reutiliza el resultado y no se vuelve a ejecutar.
+        """
+        cache: dict[str, str] = {}
 
-            for mensaje in self.mensajes:
-                print(mensaje)
-
-            respuesta = self.client.chat.completions.create(
-                model=self.model,
-                messages=self.mensajes,
-                tools=OPENAI_TOOLS,
-                tool_choice="auto",
+        for index in range(MAX_ITERATIONS):
+            is_last = index == MAX_ITERATIONS - 1
+            logger.debug(
+                "Llamada %d/%d al modelo con %d mensajes",
+                index + 1,
+                MAX_ITERATIONS,
+                len(self.messages),
             )
-            mensaje = respuesta.choices[0].message
 
-            print("[DEBUG] Tool calls:", mensaje.tool_calls)
-            print("[DEBUG] Contenido:", repr(mensaje.content))
+            params = {
+                "model": self.model,
+                "messages": self.messages,
+            }
+            if not is_last:
+                params["tools"] = OPENAI_TOOLS
+                params["tool_choice"] = "auto"
+
+            response = self.client.chat.completions.create(**params)
+            message = response.choices[0].message
+
+            logger.debug(
+                "Tool calls recibidas: %s",
+                [tool_call.function.name for tool_call in message.tool_calls or []],
+            )
+            logger.debug("Contenido recibido: %d caracteres", len(message.content or ""))
 
             # Sin tool_calls el modelo ya tiene la respuesta final.
-            if not mensaje.tool_calls:
-                texto = mensaje.content or ""
-                self.mensajes.append({"role": "assistant", "content": texto})
-                return texto
+            if not message.tool_calls:
+                text = message.content or ""
+                self.messages.append({"role": "assistant", "content": text})
+                return text
 
             # Hay que conservar la petición (con sus ids) antes de los resultados.
             # Si no, la API rechaza los mensajes role=tool por no tener pareja.
-            self.mensajes.append(mensaje.model_dump(exclude_none=True))
+            self.messages.append(message.model_dump(exclude_none=True))
 
-            for llamada in mensaje.tool_calls:
-                self.mensajes.append(
+            for tool_call in message.tool_calls:
+                self.messages.append(
                     {
                         "role": "tool",
-                        "tool_call_id": llamada.id,
-                        "content": self._ejecutar(llamada),
+                        "tool_call_id": tool_call.id,
+                        "content": self._run_tool_call(tool_call, cache),
                     }
                 )
 
-        aviso = "Se alcanzó el límite de herramientas sin una respuesta final."
-        self.mensajes.append({"role": "assistant", "content": aviso})
+        notice = "Se alcanzó el límite de herramientas sin una respuesta final."
+        self.messages.append({"role": "assistant", "content": notice})
 
-        return aviso
+        return notice
 
-    def _ejecutar(self, llamada) -> str:
+    def _call_key(self, name: str, arguments: dict) -> str:
+        """Identifica una llamada aunque cambien espacios o mayúsculas."""
+        normalized = {}
+        for key in sorted(arguments):
+            value = arguments[key]
+            if isinstance(value, str):
+                value = " ".join(value.split()).casefold()
+            normalized[key] = value
+        return json.dumps(
+            {"name": name, "arguments": normalized},
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+
+    def _run_tool_call(self, tool_call, cache: dict[str, str] | None = None) -> str:
         """Traduce una tool_call del modelo en una llamada local."""
 
-        nombre = llamada.function.name
-        bruto = llamada.function.arguments or "{}"
+        name = tool_call.function.name
+        raw = tool_call.function.arguments or "{}"
 
         try:
-            argumentos = json.loads(bruto)
+            arguments = json.loads(raw)
         except json.JSONDecodeError:
             return "Error: los argumentos no son JSON válido."
 
-        if not isinstance(argumentos, dict):
+        if not isinstance(arguments, dict):
             return "Error: los argumentos deben ser un objeto JSON."
 
-        # Mostrar qué ha decidido ejecutar el modelo
-        print(f"\n[TOOL] Ejecutando: {nombre}")
-        print(f"[TOOL] Argumentos: {argumentos}")
+        key = self._call_key(name, arguments)
+        if cache is not None and key in cache:
+            logger.info("Herramienta %s reutilizada de la caché", name)
+            logger.debug("Argumentos: %s", arguments)
+            return cache[key]
 
-        resultado = ejecutar_herramienta(nombre, argumentos)
+        # Registrar qué ha decidido ejecutar el modelo, sin volcar el historial.
+        logger.info("Ejecutando herramienta %s", name)
+        logger.debug("Argumentos: %s", arguments)
 
-        print(f"[TOOL] Resultado: {resultado}\n")
+        result = execute_tool(name, arguments)
 
-        return resultado
-        
-    def identificar_conocimientos(self, mensaje: str) -> list[dict]:
+        logger.debug("Resultado de %s: %d caracteres", name, len(result))
+
+        if cache is not None:
+            cache[key] = result
+
+        return result
+
+    def identify_knowledge(self, message: str) -> list[dict]:
         """Identifica conocimientos relevantes en un mensaje del usuario."""
 
         # Enviamos una petición independiente al modelo.
-        respuesta = self.client.chat.completions.create(
+        response = self.client.chat.completions.create(
             model=self.model,
             messages=[
-                {
-                    "role": "system",
-                    "content": _INSTRUCCIONES_MEMORIA
-                },
-                {
-                    "role": "user",
-                    "content": mensaje
-                }
-            ]
+                {"role": "system", "content": _MEMORY_INSTRUCTIONS},
+                {"role": "user", "content": message},
+            ],
         )
 
         # Recuperamos el contenido devuelto por el modelo.
-        contenido = respuesta.choices[0].message.content or ""
+        content = response.choices[0].message.content or ""
 
         try:
             # Convertimos el JSON de texto a un diccionario Python.
-            datos = json.loads(contenido)
-
-            conocimientos = datos.get("conocimientos", [])
-
-            # Comprobamos que el resultado tenga la estructura esperada.
-            if not isinstance(conocimientos, list):
-                return []
-
-            resultado = []
-
-            for conocimiento in conocimientos:
-
-                if not isinstance(conocimiento, dict):
-                    continue
-
-                categoria = conocimiento.get("categoria")
-                texto = conocimiento.get("contenido")
-
-                if (
-                    isinstance(categoria, str)
-                    and isinstance(texto, str)
-                    and categoria.strip()
-                    and texto.strip()
-                ):
-                    resultado.append({
-                        "categoria": categoria.strip(),
-                        "contenido": texto.strip()
-                    })
-
-            return resultado
-
+            data = json.loads(content)
         except json.JSONDecodeError:
-            print("[MEMORIA] El modelo no ha devuelto un JSON válido.")
+            logger.warning("JSON no válido al identificar conocimientos.")
             return []
 
-    def guardar_conocimientos(self, mensaje: str) -> None:
-        """Identifica y almacena los conocimientos de un mensaje."""
+        if not isinstance(data, dict):
+            return []
 
-        conocimientos = self.identificar_conocimientos(mensaje)
+        knowledge_items = data.get("knowledge_items", [])
 
-        for conocimiento in conocimientos:
+        # Comprobamos que el resultado tenga la estructura esperada.
+        if not isinstance(knowledge_items, list):
+            return []
 
-            self.memory.guardar_conocimiento(
-                categoria=conocimiento["categoria"],
-                contenido=conocimiento["contenido"]
-            )
+        result = []
 
-            print(
-                f"[MEMORIA] Conocimiento guardado: "
-                f"{conocimiento['categoria']} - "
-                f"{conocimiento['contenido']}"
-            )
+        for knowledge_item in knowledge_items:
+            if not isinstance(knowledge_item, dict):
+                continue
 
-        # Actualizamos los conocimientos cargados en memoria.
-        self.conocimientos = self.memory.cargar_conocimientos()
-        # print(f"[DEBUG] Conocimientos almacenados: {self.conocimientos}")
-    
-    def recuperar_conocimientos(self, consulta: str) -> list[dict]:
+            category = knowledge_item.get("category")
+            text = knowledge_item.get("content")
+
+            if not (isinstance(category, str) and isinstance(text, str)):
+                continue
+
+            category = category.strip().lower()
+            text = text.strip()
+
+            # Solo aceptamos categorías que la memoria sabe recuperar.
+            if category not in VALID_CATEGORIES or not text:
+                continue
+
+            result.append({"category": category, "content": text})
+
+        return result
+
+    def retrieve_knowledge(self, query: str) -> list[dict]:
         """Recupera conocimientos según la intención de la consulta."""
 
-        conocimientos = self.memory.cargar_conocimientos()
-
-        if not conocimientos:
+        try:
+            result = self.identify_intent(query)
+        except APIError as exc:
+            logger.warning("No se pudo identificar la intención de memoria: %s", exc)
             return []
 
-        categoria_buscada = self.identificar_intencion(consulta)
-
-        if categoria_buscada not in {
-            "proyecto",
-            "tecnologia",
-            "proveedor",
-            "herramienta",
-            "preferencia",
-            "objetivo"
-        }:
-            print(f"[MEMORIA] Intención: {categoria_buscada}")
+        if result["status"] != "ok":
+            logger.debug("Intención de memoria: %s", result)
             return []
 
-        # Recuperamos los conocimientos de esa categoría.
-        return [
-            conocimiento
-            for conocimiento in conocimientos
-            if isinstance(conocimiento.get("categoria"), str)
-            and conocimiento["categoria"].strip().lower() == categoria_buscada
-        ]
-   
-    def identificar_intencion(self, consulta: str) -> dict:
+        return self.memory.search_knowledge_by_categories(
+            query=query,
+            categories=result["categories"],
+            limit_per_category=1,
+            threshold=0.20,
+        )
+
+    def identify_intent(self, query: str) -> dict:
         """Identifica las categorías de conocimiento necesarias."""
-       
-        instrucciones = """
+
+        instructions = """
         Analiza la pregunta del usuario y determina qué categorías de
         información almacenada en su memoria necesita recuperar para responder.
 
@@ -463,118 +455,87 @@ class Agent:
         EJEMPLOS:
 
         Pregunta: ¿Qué lenguaje de programación estoy utilizando?
-        Respuesta: {"categorias": ["tecnologia"]}
+        Respuesta: {"categories": ["tecnologia"]}
 
         Pregunta: ¿Cuál es mi proyecto?
-        Respuesta: {"categorias": ["proyecto"]}
+        Respuesta: {"categories": ["proyecto"]}
 
         Pregunta: ¿Qué empresa proporciona mi modelo de lenguaje?
-        Respuesta: {"categorias": ["proveedor"]}
+        Respuesta: {"categories": ["proveedor"]}
 
         Pregunta: ¿Cómo se relacionan mi proyecto, Python y Groq?
-        Respuesta: {"categorias": ["proyecto", "tecnologia", "proveedor"]}
+        Respuesta: {"categories": ["proyecto", "tecnologia", "proveedor"]}
 
         Pregunta: ¿Qué presupuesto necesito para construir una casa?
-        Respuesta: {"categorias": []}
+        Respuesta: {"categories": []}
 
         Pregunta: ¿Cómo se construye una casa?
-        Respuesta: {"categorias": []}
+        Respuesta: {"categories": []}
 
         Pregunta: ¿Qué herramientas puedo utilizar para desarrollar
         un agente de inteligencia artificial?
-        Respuesta: {"categorias": []}
+        Respuesta: {"categories": []}
 
         Pregunta: ¿Qué herramientas estoy utilizando actualmente
         en mi agente?
-        Respuesta: {"categorias": ["herramienta"]}
+        Respuesta: {"categories": ["herramienta"]}
 
         Pregunta: ¿Qué quiero aprender para mejorar la memoria de mi agente?
-        Respuesta: {"categorias": ["objetivo"]}
+        Respuesta: {"categories": ["objetivo"]}
 
         Pregunta: ¿Qué hora es?
-        Respuesta: {"categorias": []}
+        Respuesta: {"categories": []}
 
         FORMATO DE RESPUESTA:
 
         Devuelve exclusivamente un JSON válido con esta estructura:
 
-        {"categorias": ["proyecto", "tecnologia"]}
+        {"categories": ["proyecto", "tecnologia"]}
 
         No utilices bloques Markdown ni delimitadores de código.
         No inventes categorías ni devuelvas explicaciones.
         """
 
-        respuesta = self.client.chat.completions.create(
+        response = self.client.chat.completions.create(
             model=self.model,
             messages=[
-                {"role": "system", "content": instrucciones},
-                {"role": "user", "content": consulta}
-            ]
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": query},
+            ],
         )
 
-        contenido = respuesta.choices[0].message.content or ""
+        content = response.choices[0].message.content or ""
 
         try:
-            datos = json.loads(contenido)
+            data = json.loads(content)
 
-            if not isinstance(datos, dict):
-                return {
-                    "estado": "respuesta_invalida",
-                    "categorias": []
-                }
+            if not isinstance(data, dict):
+                return {"status": "invalid_response", "categories": []}
 
-            categorias = datos.get("categorias")
+            categories = data.get("categories")
 
-            if not isinstance(categorias, list):
-                return {
-                    "estado": "respuesta_invalida",
-                    "categorias": []
-                }
+            if not isinstance(categories, list):
+                return {"status": "invalid_response", "categories": []}
 
-            categorias_validas = {
-                "proyecto",
-                "tecnologia",
-                "proveedor",
-                "herramienta",
-                "preferencia",
-                "objetivo"
-            }
+            normalized_categories = []
 
-            categorias_normalizadas = []
+            for category in categories:
+                if not isinstance(category, str):
+                    return {"status": "invalid_response", "categories": []}
 
-            for categoria in categorias:
-                if not isinstance(categoria, str):
-                    return {
-                        "estado": "respuesta_invalida",
-                        "categorias": []
-                    }
+                category = category.strip().lower()
 
-                categoria = categoria.strip().lower()
+                if category not in VALID_CATEGORIES:
+                    return {"status": "invalid_response", "categories": []}
 
-                if categoria not in categorias_validas:
-                    return {
-                        "estado": "respuesta_invalida",
-                        "categorias": []
-                    }
+                if category not in normalized_categories:
+                    normalized_categories.append(category)
 
-                if categoria not in categorias_normalizadas:
-                    categorias_normalizadas.append(categoria)
+            if not normalized_categories:
+                return {"status": "none", "categories": []}
 
-            if not categorias_normalizadas:
-                return {
-                    "estado": "ninguna",
-                    "categorias": []
-                }
-
-            return {
-                "estado": "ok",
-                "categorias": categorias_normalizadas
-            }
+            return {"status": "ok", "categories": normalized_categories}
 
         except json.JSONDecodeError:
-            print("[MEMORIA] El modelo no ha devuelto un JSON válido.")
-
-            return {
-                "estado": "json_invalido",
-                "categorias": []
-            }
+            logger.warning("JSON no válido al identificar la intención.")
+            return {"status": "invalid_json", "categories": []}

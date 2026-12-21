@@ -7,27 +7,25 @@ if str(ROOT_DIR) not in sys.path:
 
 from memory import Memory
 
-
 memory = Memory()
 
 # Generamos los embeddings que falten.
-actualizados = memory.generar_embeddings_pendientes()
+updated_count = memory.generate_pending_embeddings()
 
-print(f"\nEmbeddings generados: {actualizados}")
+print(f"\nEmbeddings generados: {updated_count}")
 
 # Volvemos a cargar los conocimientos para comprobar el resultado.
-conocimientos = memory.cargar_conocimientos()
+knowledge_items = memory.load_knowledge()
 
 print("\nComprobación de conocimientos:")
 
-for conocimiento in conocimientos:
-
-    contenido = conocimiento["contenido"]
-    embedding = conocimiento.get("embedding")
+for knowledge_item in knowledge_items:
+    content = knowledge_item["content"]
+    embedding = knowledge_item.get("embedding")
 
     dimensiones = len(embedding) if isinstance(embedding, list) else 0
 
-    print(f"\nConocimiento: {contenido}")
+    print(f"\nConocimiento: {content}")
     print(f"Dimensiones: {dimensiones}")
 
     if dimensiones == 384:
