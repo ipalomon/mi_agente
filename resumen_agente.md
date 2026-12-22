@@ -187,7 +187,7 @@ El método `_loop()` llama al LLM, comprueba si existen solicitudes de
 herramientas, las ejecuta y devuelve los resultados al modelo. Se
 estableció `MAX_ITERATIONS = 5` como límite de seguridad.
 
-Para mantener la secuencia correcta con Groq, se añade al contexto el
+Para mantener la secuencia correcta con el LLM, se añade al contexto el
 mensaje del asistente que contiene las solicitudes de herramientas antes
 de incorporar las respuestas `role: tool`.
 

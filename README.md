@@ -208,8 +208,8 @@ Contenido:
 
 ```env
 LLM_API_KEY=tu_clave_api
-LLM_MODEL=openai/gpt-oss-120b
-LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=
+LLM_BASE_URL=
 ```
 
 Descripción:
@@ -368,7 +368,7 @@ El catálogo informa al modelo, pero no ejecuta las funciones. La ejecución rea
 10. El modelo genera la respuesta definitiva.
 
 ```text
- USUARIO -> main.py -> agent.py -> GROQ LLM
+ USUARIO -> main.py -> agent.py ->  LLM
                                      |
                          ¿Necesita una Tool?
                           /                \
