@@ -85,6 +85,19 @@ def project_python() -> str:
     return sys.executable
 
 
+def load_failed_ids(report_path: Path) -> list[str]:
+    """Devuelve los IDs con estado distinto de OK en un informe JSON."""
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    cases = report.get("casos", [])
+    if not isinstance(cases, list):
+        return []
+    return [
+        case["id"]
+        for case in cases
+        if isinstance(case, dict) and case.get("estado") != "OK" and "id" in case
+    ]
+
+
 def parse_responses(stdout: str) -> list[str]:
     return [match.group(1).strip() for match in TURN_RE.finditer(stdout)]
 
@@ -199,6 +212,16 @@ def main() -> int:
     parser.add_argument("--banco", type=Path, default=DEFAULT_BANK)
     parser.add_argument("--grupo", action="append", dest="grupos")
     parser.add_argument("--ids", help="IDs separados por comas, por ejemplo M01,G02")
+    parser.add_argument(
+        "--solo-fallos",
+        nargs="?",
+        const="latest",
+        metavar="INFORME",
+        help=(
+            "Ejecuta solo los casos con estado FALLA del informe indicado; "
+            "sin ruta usa el ultimo de evaluacion/resultados/"
+        ),
+    )
     parser.add_argument("--limite", type=int, default=0)
     parser.add_argument("--timeout", type=int, default=1200)
     parser.add_argument("--pausa", type=float, default=0.0, help="Segundos entre preguntas")
@@ -215,6 +238,27 @@ def main() -> int:
     if args.grupos:
         wanted_groups = {group.lower() for group in args.grupos}
         cases = [case for case in cases if case["grupo"].lower() in wanted_groups]
+    if args.solo_fallos:
+        if args.solo_fallos == "latest":
+            reports = sorted(RESULTS_DIR.glob("resultado_*.json"))
+            if not reports:
+                print(
+                    f"No hay informes en {RESULTS_DIR}; indica una ruta "
+                    "o ejecuta primero el banco completo."
+                )
+                return 2
+            report_path = reports[-1]
+        else:
+            report_path = Path(args.solo_fallos)
+        if not report_path.exists():
+            print(f"No existe el informe {report_path}.")
+            return 2
+        failed_ids = {case_id.upper() for case_id in load_failed_ids(report_path)}
+        if not failed_ids:
+            print(f"El informe {report_path} no tiene fallos.")
+            return 0
+        cases = [case for case in cases if case["id"].upper() in failed_ids]
+        print(f"Fallos tomados de {report_path}: {', '.join(sorted(failed_ids))}")
     if args.limite > 0:
         cases = cases[: args.limite]
 

@@ -1,5 +1,7 @@
 """Pruebas de las utilidades del banco de evaluación (sin llamar a Groq)."""
 
+import json
+
 from evaluacion import ejecutar_banco as banco
 
 
@@ -54,6 +56,24 @@ def test_evaluate_case_aprueba_cuando_todo_coincide() -> None:
     )
 
     assert all(item["ok"] for item in checks)
+
+
+def test_load_failed_ids_lee_solo_los_fallos(tmp_path) -> None:
+    report = tmp_path / "resultado.json"
+    report.write_text(
+        json.dumps(
+            {
+                "casos": [
+                    {"id": "M01", "estado": "OK"},
+                    {"id": "M06", "estado": "FALLA"},
+                    {"id": "M09", "estado": "FALLA"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert banco.load_failed_ids(report) == ["M06", "M09"]
 
 
 def test_evaluate_case_detecta_categorias_herramientas_y_respuesta_vacia() -> None:

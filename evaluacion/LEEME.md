@@ -42,6 +42,10 @@ python evaluacion/ejecutar_banco.py --grupo memoria
 python evaluacion/ejecutar_banco.py --ids M01,G02,T01
 python evaluacion/ejecutar_banco.py --grupo memoria --limite 3
 
+# Repetir solo los fallos del último informe (o de uno concreto)
+python evaluacion/ejecutar_banco.py --solo-fallos
+python evaluacion/ejecutar_banco.py --solo-fallos evaluacion/resultados/resultado_20261222_124731.json
+
 # Esperar entre preguntas (útil si la API limita el ritmo de peticiones)
 python evaluacion/ejecutar_banco.py --pausa 2
 
@@ -61,6 +65,19 @@ Código de salida: `0` si todos los casos pasan, `1` si alguno falla y `2` si
 faltan requisitos (por ejemplo, la clave de Groq). Si una pregunta se queda
 colgada y se agota `--timeout`, el lanzador mata el proceso e indica el caso
 en curso y las últimas líneas del agente.
+
+## Corregir y volver a probar solo los fallos
+
+Cuando un informe trae fallos, lo rápido es corregir y relanzar solo esos IDs:
+`--solo-fallos` lee el informe JSON, selecciona los casos con estado `FALLA` y
+los pasa otra vez por `main.py`. Gasta solo las peticiones de esos casos.
+Después conviene lanzar la pasada completa para comprobar que no hay
+regresiones en el resto.
+
+Sin ruta, `--solo-fallos` usa el informe `resultado_*.json` más reciente de
+`evaluacion/resultados/`; si acabas de lanzar solo los fallos y ya pasan, ese
+nuevo informe no tendrá fallos, así que indica la ruta del informe anterior si
+quieres repetirlos. Se puede combinar con `--grupo` o `--ids`.
 
 ## Cuota de Groq
 
