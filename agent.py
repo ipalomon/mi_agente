@@ -9,6 +9,8 @@ responda con texto.
 import json
 import logging
 import os
+import uuid
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from openai import APIError, OpenAI
@@ -133,17 +135,32 @@ Si no existe información relevante, devuelve:
 class Agent:
     def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None:
 
-        # CONEXIÓN CON GROQ
-        # MODIFICADO anteriormente:
-        # Se configura la URL de Groq y su clave API.
-        # Antes utilizábamos el cliente predeterminado de OpenAI.
-        self.client = client or OpenAI(
-            api_key=os.getenv("GROQ_API_KEY"),
-            base_url=os.getenv("GROQ_BASE_URL"),
-        )
+        # CONEXIÓN CON EL PROVEEDOR COMPATIBLE CON OPENAI
+        # GROQ_* se mantiene por compatibilidad con .env, pero base_url y
+        # modelo pueden apuntar a Groq u otro proveedor compatible.
+        self.client = client or self._build_client()
         self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         self.memory = Memory()
         self.messages: list[dict] = [{"role": "system", "content": _INSTRUCTIONS}]
+
+    @staticmethod
+    def _build_client() -> OpenAI:
+        """Crea el cliente y añade la sesión que exige OpenCode Go."""
+        base_url = os.getenv("GROQ_BASE_URL")
+        default_headers: dict[str, str] = {}
+
+        hostname = (urlparse(base_url).hostname or "").lower() if base_url else ""
+        if hostname == "opencode.ai" or hostname.endswith(".opencode.ai"):
+            # OpenCode Zen Go exige x-opencode-session en cada petición.
+            # Un ID estable por conversación permite su enrutado y caché.
+            session_id = os.getenv("OPENCODE_SESSION_ID") or str(uuid.uuid4())
+            default_headers["x-opencode-session"] = session_id
+
+        return OpenAI(
+            api_key=os.getenv("GROQ_API_KEY"),
+            base_url=base_url,
+            default_headers=default_headers,
+        )
 
     def ask(self, text: str) -> str:
         """Gestiona la pregunta y utiliza la memoria persistente."""

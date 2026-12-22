@@ -265,6 +265,8 @@ client = OpenAI(
 
 Aunque utilizamos la biblioteca `openai`, las peticiones se dirigen al servidor de Groq gracias a `base_url`.
 
+También sirve para otros proveedores compatibles con OpenAI cambiando `GROQ_BASE_URL`, `GROQ_MODEL` y la clave. Por ejemplo, OpenCode Zen Go (`https://opencode.ai/zen/go/v1`, modelo `deepseek-v4.1-flash`): ese gateway exige la cabecera `x-opencode-session` en cada petición; el agente la añade automáticamente cuando la URL apunta a un dominio `opencode.ai`, con un identificador estable por conversación (`OPENCODE_SESSION_ID` permite fijarlo).
+
 El modelo seleccionado es:
 
 ```text
