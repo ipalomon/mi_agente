@@ -148,7 +148,8 @@
       "grupo": "aprendizaje",
       "pregunta": "¿Qué lenguaje de programación estoy aprendiendo?",
       "categorias": ["tecnologia"],
-      "debe_contener": ["rust"]
+      "debe_contener": ["rust"],
+      "requiere": ["A01"]
     }
   ]
 }

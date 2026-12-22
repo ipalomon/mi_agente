@@ -71,6 +71,8 @@ en curso y las últimas líneas del agente.
 Cuando un informe trae fallos, lo rápido es corregir y relanzar solo esos IDs:
 `--solo-fallos` lee el informe JSON, selecciona los casos con estado `FALLA` y
 los pasa otra vez por `main.py`. Gasta solo las peticiones de esos casos.
+Si el fallo es A02, se añade automáticamente A01 (campo `requiere` del banco),
+porque sin esa pregunta previa no habría conocimiento que recuperar.
 Después conviene lanzar la pasada completa para comprobar que no hay
 regresiones en el resto.
 
@@ -123,7 +125,9 @@ ejecutar_banco.py
 
 Todas las preguntas van en la misma sesión, así que el historial de
 conversación crece igual que en un uso real. Si un caso de `aprendizaje` (A01
-guarda un dato y A02 lo pregunta) se ejecuta solo, incluye los dos.
+guarda un dato y A02 lo pregunta) se ejecuta solo, se incluye también A01:
+el banco marca A02 con `requiere: ["A01"]` y los filtros `--ids`, `--grupo` y
+`--solo-fallos` añaden las dependencias automáticamente.
 
 ## Uso manual (sin lanzador)
 

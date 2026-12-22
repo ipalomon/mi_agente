@@ -98,6 +98,20 @@ def load_failed_ids(report_path: Path) -> list[str]:
     ]
 
 
+def add_required_cases(selected: list[dict], all_cases: list[dict]) -> list[dict]:
+    """Anade los casos requeridos por dependencias, en orden del banco."""
+    by_id = {case["id"]: case for case in all_cases}
+    selected_ids = {case["id"] for case in selected}
+    pending = list(selected_ids)
+    while pending:
+        case_id = pending.pop()
+        for required in by_id.get(case_id, {}).get("requiere", []):
+            if required in by_id and required not in selected_ids:
+                selected_ids.add(required)
+                pending.append(required)
+    return [case for case in all_cases if case["id"] in selected_ids]
+
+
 def parse_responses(stdout: str) -> list[str]:
     return [match.group(1).strip() for match in TURN_RE.finditer(stdout)]
 
@@ -261,6 +275,12 @@ def main() -> int:
         print(f"Fallos tomados de {report_path}: {', '.join(sorted(failed_ids))}")
     if args.limite > 0:
         cases = cases[: args.limite]
+
+    selected_ids = {case["id"] for case in cases}
+    cases = add_required_cases(cases, all_cases)
+    added_ids = [case["id"] for case in cases if case["id"] not in selected_ids]
+    if added_ids:
+        print(f"Se anaden casos requeridos por dependencia: {', '.join(added_ids)}")
 
     if not cases:
         print("No hay casos que ejecutar con esos filtros.")

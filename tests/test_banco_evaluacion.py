@@ -76,6 +76,21 @@ def test_load_failed_ids_lee_solo_los_fallos(tmp_path) -> None:
     assert banco.load_failed_ids(report) == ["M06", "M09"]
 
 
+def test_add_required_cases_incluye_dependencias_en_orden() -> None:
+    all_cases = [
+        {"id": "A01", "grupo": "aprendizaje"},
+        {"id": "A02", "grupo": "aprendizaje", "requiere": ["A01"]},
+        {"id": "M01", "grupo": "memoria"},
+    ]
+
+    selected = [all_cases[1]]
+
+    assert [case["id"] for case in banco.add_required_cases(selected, all_cases)] == [
+        "A01",
+        "A02",
+    ]
+
+
 def test_evaluate_case_detecta_categorias_herramientas_y_respuesta_vacia() -> None:
     case = {"pregunta": "x", "categorias": ["tecnologia"], "herramientas": ["calculate"]}
     segment = {"intent": {"status": "none", "categories": []}, "tools": []}

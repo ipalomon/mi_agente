@@ -78,8 +78,10 @@ CRITERIOS POR CATEGORÍA:
   Ejemplo: "Desarrollo de un agente IA en Python".
 
 - tecnologia:
-  Lenguajes, versiones y tecnologías utilizadas.
-  Ejemplo: "Python 3.13".
+  Lenguajes, versiones, frameworks y tecnologías concretas que el
+  usuario utiliza, va a utilizar o está aprendiendo, aunque todavía
+  no los domine.
+  Ejemplos: "Python 3.13"; "Aprende a programar en Rust".
 
 - herramienta:
   Herramientas, frameworks y librerías utilizadas.
@@ -93,7 +95,10 @@ CRITERIOS POR CATEGORÍA:
   Preferencias estables expresadas por el usuario.
 
 - objetivo:
-  Objetivos de aprendizaje o decisiones importantes.
+  Objetivos o metas generales de aprendizaje o decisiones importantes.
+  No guardes aquí un lenguaje, herramienta o tecnología concreta que
+  está aprendiendo o quiere aprender: eso pertenece a tecnologia o
+  herramienta. Ejemplo: "Aprender a construir un agente de IA".
 
 REGLAS PARA EVITAR REDUNDANCIAS:
 
@@ -442,15 +447,20 @@ class Agent:
 
         - proyecto: hechos sobre lo que el usuario está construyendo
         (qué es su proyecto, en qué trabaja, cómo se llama).
-        - tecnologia: lenguajes, versiones y tecnologías concretas que usa.
+        - tecnologia: lenguajes, versiones, frameworks y tecnologías
+        concretas que usa, va a usar o está aprendiendo.
         - proveedor: empresa, servicio, API o plataforma que le proporciona
         su modelo de lenguaje. Incluye preguntas sobre "servicio", "LLM",
         "quién me lo da" o "de dónde viene" aunque no digan "proveedor".
-        - herramienta: editores, librerías o utilidades que usa.
+        - herramienta: editores, librerías o utilidades que usa,
+        va a usar o está aprendiendo a usar.
         - preferencia: gustos o la forma en que prefiere recibir respuestas.
-        - objetivo: metas, propósitos o aprendizajes que quiere lograr.
-        No es lo mismo que proyecto: si preguntan por su meta u objetivo,
-        elige solo objetivo aunque mencionen la palabra "proyecto".
+        - objetivo: metas, propósitos o áreas generales de aprendizaje
+        que quiere lograr, sin un lenguaje, herramienta o tecnología
+        concreta como objeto. No es lo mismo que proyecto: si preguntan
+        por su meta u objetivo, elige solo objetivo aunque mencionen la
+        palabra "proyecto". Si preguntan por un lenguaje o tecnología
+        concreta que está aprendiendo, elige tecnologia, no objetivo.
 
         Puedes seleccionar una o varias categorías.
 
@@ -461,7 +471,9 @@ class Agent:
 
         2. No selecciones categorías por una simple relación temática ni
         porque una palabra de la pregunta coincida con el nombre de una
-        categoría. Selecciona la categoría del dato que se pide.
+        categoría. Selecciona la categoría del dato que se pide: si pide
+        un lenguaje, una tecnología o una herramienta concreta, elige
+        tecnologia o herramienta aunque diga "aprender" o "aprendiendo".
 
         3. Las preguntas generales sobre cualquier materia no necesitan
         recuperar la memoria del usuario.
@@ -497,8 +509,14 @@ class Agent:
         Pregunta: ¿Qué meta quiero alcanzar con mi proyecto?
         Respuesta: {"categories": ["objetivo"]}
 
-        Pregunta: ¿Qué estoy aprendiendo con este proyecto?
+        Pregunta: ¿Cuál es mi meta de aprendizaje?
         Respuesta: {"categories": ["objetivo"]}
+
+        Pregunta: ¿Qué lenguaje de programación quiero aprender?
+        Respuesta: {"categories": ["tecnologia"]}
+
+        Pregunta: ¿Qué tecnología estoy aprendiendo?
+        Respuesta: {"categories": ["tecnologia"]}
 
         Pregunta: ¿Cómo se relacionan mi proyecto, Python y Groq?
         Respuesta: {"categories": ["proyecto", "tecnologia", "proveedor"]}
