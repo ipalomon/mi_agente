@@ -141,7 +141,7 @@
       "id": "A01",
       "grupo": "aprendizaje",
       "pregunta": "Estoy aprendiendo a programar en Rust.",
-      "categorias": []
+      "categorias": ["tecnologia"]
     },
     {
       "id": "A02",
