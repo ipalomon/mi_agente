@@ -549,7 +549,7 @@ Se ejecutan con `pip install -r requirements-dev.txt` y `pytest` desde la
 raíz del proyecto.
 
 Además, `evaluacion/ejecutar_banco.py` lanza `python main.py` como
-subproceso con 21 preguntas de extremo a extremo (memoria, generales,
+subproceso con 25 preguntas de extremo a extremo (memoria, generales,
 herramientas y aprendizaje) y guarda el informe en
 `evaluacion/resultados/`. No forma parte de `pytest` porque gasta cuota de
 la API.

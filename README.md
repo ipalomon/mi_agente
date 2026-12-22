@@ -61,7 +61,7 @@ mi_agente/
 │   └── notas-embeddings-antiguas.md  # Apuntes de aprendizaje (no describen la implementación actual)
 │
 ├── evaluacion/             # Banco de pruebas de extremo a extremo contra main.py
-│   ├── banco_preguntas.json     # 21 casos con lo que se espera de cada uno
+│   ├── banco_preguntas.json     # 25 casos con lo que se espera de cada uno
 │   ├── datos_semilla/knowledge.json  # Conocimientos de ejemplo con embeddings
 │   ├── ejecutar_banco.py        # Lanza main.py y evalua las respuestas
 │   └── LEEME.md                 # Como usar el banco
@@ -501,7 +501,7 @@ python evaluacion/ejecutar_banco.py --grupo memoria
 python evaluacion/ejecutar_banco.py --ids M01,G02,T01
 ```
 
-Arranca `main.py` en un directorio temporal con una semilla de seis conocimientos (sin tocar tu `data/`), le envía 21 preguntas una a una y comprueba las categorías detectadas, las herramientas ejecutadas y las palabras clave de las respuestas. Una pasada completa consume unas 66 peticiones a Groq (el plan gratuito permite 100 al día): el banco acepta `--pausa`, filtros por grupo o ID y `--solo-fallos` para repetir únicamente los casos que fallaron en el último informe. Detalles en `evaluacion/LEEME.md`.
+Arranca `main.py` en un directorio temporal con una semilla de seis conocimientos (sin tocar tu `data/`), le envía 25 preguntas una a una y comprueba las categorías detectadas, las herramientas ejecutadas, las palabras clave de las respuestas y que los conocimientos de aprendizaje queden guardados con la categoría correcta en `knowledge.json`. Una pasada completa consume unas 78 peticiones a Groq (el plan gratuito permite 100 al día): el banco acepta `--pausa`, filtros por grupo o ID y `--solo-fallos` para repetir únicamente los casos que fallaron en el último informe. Detalles en `evaluacion/LEEME.md`.
 
 ## 13. Conceptos de inteligencia artificial aprendidos
 

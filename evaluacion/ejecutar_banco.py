@@ -142,7 +142,12 @@ def add_check(checks: list[dict], name: str, ok: bool, detail: str = "") -> None
     checks.append({"check": name, "ok": bool(ok), "detalle": detail})
 
 
-def evaluate_case(case: dict, response: str, segment: dict | None) -> list[dict]:
+def evaluate_case(
+    case: dict,
+    response: str,
+    segment: dict | None,
+    knowledge_items: list[dict] | None = None,
+) -> list[dict]:
     checks: list[dict] = []
     response_normalized = normalize(response)
 
@@ -190,6 +195,21 @@ def evaluate_case(case: dict, response: str, segment: dict | None) -> list[dict]
     for needle in case.get("no_debe_contener", []):
         ok = normalize(needle) not in response_normalized
         add_check(checks, f"no_contiene:{needle}", ok)
+
+    if "aprende" in case:
+        expected = case["aprende"]
+        category = expected["categoria"]
+        needle = expected["contiene"]
+        if knowledge_items is None:
+            add_check(checks, "aprende", False, "no se pudo leer knowledge.json")
+        else:
+            found = any(
+                isinstance(item, dict)
+                and item.get("category") == category
+                and normalize(needle) in normalize(str(item.get("content", "")))
+                for item in knowledge_items
+            )
+            add_check(checks, "aprende", found, f"{category}:{needle}")
 
     return checks
 
@@ -374,6 +394,16 @@ def main() -> int:
         stdout_text = stdout_path.read_text(encoding="utf-8", errors="replace")
         stderr_text = stderr_path.read_text(encoding="utf-8", errors="replace")
 
+        knowledge_items: list[dict] = []
+        knowledge_path = data_dir / "knowledge.json"
+        if knowledge_path.exists():
+            try:
+                loaded_knowledge = json.loads(knowledge_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                loaded_knowledge = []
+            if isinstance(loaded_knowledge, list):
+                knowledge_items = [item for item in loaded_knowledge if isinstance(item, dict)]
+
     if timed_out:
         print(
             f"Tiempo agotado ({args.timeout} s). Caso en curso: {timed_out_case}. "
@@ -401,7 +431,7 @@ def main() -> int:
     for index, case in enumerate(cases):
         response = responses[index] if index < len(responses) else ""
         segment = trace[index] if index < len(trace) else None
-        checks = evaluate_case(case, response, segment)
+        checks = evaluate_case(case, response, segment, knowledge_items)
         intent = (segment or {}).get("intent") or {}
         results.append(
             {
@@ -411,6 +441,7 @@ def main() -> int:
                 "estado": "OK" if all(item["ok"] for item in checks) else "FALLA",
                 "respuesta": response,
                 "categorias_esperadas": case.get("categorias"),
+                "aprende_esperado": case.get("aprende"),
                 "categorias_detectadas": intent.get("categories"),
                 "estado_intencion": intent.get("status"),
                 "herramientas_esperadas": case.get("herramientas"),
@@ -438,6 +469,11 @@ def main() -> int:
         if case["estado"] == "OK":
             bucket["ok"] += 1
 
+    learned_summary = [
+        {"category": item.get("category"), "content": item.get("content")}
+        for item in knowledge_items
+    ]
+
     result = {
         "fecha": datetime.now().astimezone().isoformat(timespec="seconds"),
         "banco": str(args.banco),
@@ -453,6 +489,7 @@ def main() -> int:
             "grupos": groups,
         },
         "casos": results,
+        "conocimientos_finales": learned_summary,
     }
 
     print()

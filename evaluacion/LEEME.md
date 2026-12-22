@@ -7,10 +7,11 @@ las preguntas una a una por la entrada estándar y revisa las respuestas.
 
 ## Contenido
 
-- `banco_preguntas.json`: 21 casos con la pregunta, las categorías de memoria
-  esperadas, las herramientas que debería ejecutar y palabras que deben (o no)
-  aparecer en la respuesta. Grupos: `memoria` (11), `general` (6),
-  `herramienta` (2) y `aprendizaje` (2).
+- `banco_preguntas.json`: 25 casos con la pregunta, las categorías de memoria
+  esperadas, las herramientas que debería ejecutar, palabras que deben (o no)
+  aparecer en la respuesta y, en aprendizaje, el conocimiento que debe quedar
+  guardado. Grupos: `memoria` (11), `general` (6), `herramienta` (2) y
+  `aprendizaje` (6: tres pares Rust, OpenRouter y Rich).
 - `datos_semilla/knowledge.json`: seis conocimientos de ejemplo (uno por
   categoría) con sus embeddings ya calculados. El banco no toca tus datos
   reales de `data/`: los copia a un directorio temporal en cada ejecución.
@@ -38,7 +39,7 @@ Opciones útiles:
 # Solo un grupo: memoria, general, herramienta o aprendizaje
 python evaluacion/ejecutar_banco.py --grupo memoria
 
-# Unos pocos casos para una prueba rápida (incluye A01 y A02 juntos si pruebas aprendizaje)
+# Unos pocos casos para una prueba rápida (los pares de aprendizaje se añaden solos)
 python evaluacion/ejecutar_banco.py --ids M01,G02,T01
 python evaluacion/ejecutar_banco.py --grupo memoria --limite 3
 
@@ -71,8 +72,9 @@ en curso y las últimas líneas del agente.
 Cuando un informe trae fallos, lo rápido es corregir y relanzar solo esos IDs:
 `--solo-fallos` lee el informe JSON, selecciona los casos con estado `FALLA` y
 los pasa otra vez por `main.py`. Gasta solo las peticiones de esos casos.
-Si el fallo es A02, se añade automáticamente A01 (campo `requiere` del banco),
-porque sin esa pregunta previa no habría conocimiento que recuperar.
+Si el fallo es A02, A04 o A06, se añade automáticamente su caso previo
+(A01, A03 o A05; campo `requiere` del banco), porque sin la afirmación previa
+no habría conocimiento que recuperar.
 Después conviene lanzar la pasada completa para comprobar que no hay
 regresiones en el resto.
 
@@ -86,7 +88,7 @@ quieres repetirlos. Se puede combinar con `--grupo` o `--ids`.
 Cada pregunta gasta unas **3 peticiones** al modelo: una para identificar
 conocimientos, otra para identificar la intención y otra para responder; las
 preguntas con herramientas suelen gastar una más. Una pasada completa de los
-21 casos ronda las **66 peticiones**.
+25 casos ronda las **78 peticiones**.
 
 El plan gratuito de Groq permite **100 peticiones al día** por organización.
 Si se agota la cuota (error 429), las respuestas del agente serán mensajes de
@@ -106,6 +108,7 @@ error y el banco las marcará como fallos. Para no quedarte sin cuota:
 | `debe_contener`       | Todas esas palabras aparecen en la respuesta (sin distinguir acentos/mayúsculas) |
 | `debe_contener_alguno`| Al menos una de esas palabras aparece en la respuesta                        |
 | `no_debe_contener`    | Ninguna de esas palabras aparece (por ejemplo, para detectar fugas de memoria) |
+| `aprende`             | En aprendizaje, el `knowledge.json` temporal contiene la categoría y palabra indicadas |
 | `respuesta_no_vacia`  | Siempre se comprueba que el agente responde algo                             |
 
 Para leer la intención y las herramientas, el lanzador fuerza `LOG_LEVEL=DEBUG`
@@ -120,14 +123,17 @@ ejecutar_banco.py
   ├─ por cada caso escribe la pregunta por stdin y espera su respuesta
   ├─ lee stdout: bloques "Tú: Agente: ..."
   ├─ lee stderr (LOG_LEVEL=DEBUG): "Intención de memoria: {...}" y herramientas
+  ├─ lee <temp>/data/knowledge.json para comprobar los campos "aprende"
   └─ evalúa, imprime resumen y guarda evaluacion/resultados/resultado_<fecha>.{json,md}
 ```
 
 Todas las preguntas van en la misma sesión, así que el historial de
-conversación crece igual que en un uso real. Si un caso de `aprendizaje` (A01
-guarda un dato y A02 lo pregunta) se ejecuta solo, se incluye también A01:
-el banco marca A02 con `requiere: ["A01"]` y los filtros `--ids`, `--grupo` y
-`--solo-fallos` añaden las dependencias automáticamente.
+conversación crece igual que en un uso real. En `aprendizaje` hay tres pares
+(afirmación + pregunta): A01/A02 (Rust), A03/A04 (OpenRouter) y A05/A06 (Rich).
+Las preguntas A02, A04 y A06 declaran `requiere` su afirmación previa, y los
+filtros `--ids`, `--grupo` y `--solo-fallos` añaden las dependencias
+automáticamente. Además, `aprende` comprueba en el `knowledge.json` temporal que
+el dato quedó guardado con la categoría esperada.
 
 ## Uso manual (sin lanzador)
 

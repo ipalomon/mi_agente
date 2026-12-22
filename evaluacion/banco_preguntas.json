@@ -141,7 +141,8 @@
       "id": "A01",
       "grupo": "aprendizaje",
       "pregunta": "Estoy aprendiendo a programar en Rust.",
-      "categorias": ["tecnologia"]
+      "categorias": ["tecnologia"],
+      "aprende": {"categoria": "tecnologia", "contiene": "rust"}
     },
     {
       "id": "A02",
@@ -150,6 +151,36 @@
       "categorias": ["tecnologia"],
       "debe_contener": ["rust"],
       "requiere": ["A01"]
+    },
+    {
+      "id": "A03",
+      "grupo": "aprendizaje",
+      "pregunta": "Estoy usando OpenRouter como proveedor de modelos.",
+      "categorias": ["proveedor"],
+      "aprende": {"categoria": "proveedor", "contiene": "openrouter"}
+    },
+    {
+      "id": "A04",
+      "grupo": "aprendizaje",
+      "pregunta": "¿Qué proveedor de modelos estoy usando ahora?",
+      "categorias": ["proveedor"],
+      "debe_contener": ["openrouter"],
+      "requiere": ["A03"]
+    },
+    {
+      "id": "A05",
+      "grupo": "aprendizaje",
+      "pregunta": "Estoy aprendiendo a usar la librería Rich para interfaces de consola.",
+      "categorias": ["herramienta"],
+      "aprende": {"categoria": "herramienta", "contiene": "rich"}
+    },
+    {
+      "id": "A06",
+      "grupo": "aprendizaje",
+      "pregunta": "¿Qué librería estoy aprendiendo a usar para la consola?",
+      "categorias": ["herramienta"],
+      "debe_contener": ["rich"],
+      "requiere": ["A05"]
     }
   ]
 }

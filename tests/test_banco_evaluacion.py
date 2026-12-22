@@ -91,6 +91,29 @@ def test_add_required_cases_incluye_dependencias_en_orden() -> None:
     ]
 
 
+def test_evaluate_case_comprueba_conocimiento_aprendido() -> None:
+    case = {
+        "pregunta": "x",
+        "aprende": {"categoria": "tecnologia", "contiene": "rust"},
+    }
+
+    ok_checks = banco.evaluate_case(
+        case,
+        "ok",
+        None,
+        [{"category": "tecnologia", "content": "Aprende a programar en Rust"}],
+    )
+    bad_checks = banco.evaluate_case(
+        case,
+        "ok",
+        None,
+        [{"category": "objetivo", "content": "Aprende Rust"}],
+    )
+
+    assert any(item["check"] == "aprende" and item["ok"] for item in ok_checks)
+    assert any(item["check"] == "aprende" and not item["ok"] for item in bad_checks)
+
+
 def test_evaluate_case_detecta_categorias_herramientas_y_respuesta_vacia() -> None:
     case = {"pregunta": "x", "categorias": ["tecnologia"], "herramientas": ["calculate"]}
     segment = {"intent": {"status": "none", "categories": []}, "tools": []}

@@ -78,14 +78,15 @@ CRITERIOS POR CATEGORÍA:
   Ejemplo: "Desarrollo de un agente IA en Python".
 
 - tecnologia:
-  Lenguajes, versiones, frameworks y tecnologías concretas que el
+  Lenguajes, versiones, plataformas y tecnologías concretas que el
   usuario utiliza, va a utilizar o está aprendiendo, aunque todavía
   no los domine.
   Ejemplos: "Python 3.13"; "Aprende a programar en Rust".
 
 - herramienta:
-  Herramientas, frameworks y librerías utilizadas.
-  Ejemplo: "Cursor como editor de desarrollo".
+  Herramientas, editores, librerías y frameworks que el usuario
+  utiliza o está aprendiendo a usar, aunque todavía no los domine.
+  Ejemplos: "Cursor como editor de desarrollo"; "Aprende a usar Neovim".
 
 - proveedor:
   Proveedores de modelos de lenguaje o servicios de IA.
@@ -434,26 +435,27 @@ class Agent:
         """Identifica las categorías de conocimiento necesarias."""
 
         instructions = """
-        Analiza la pregunta del usuario y determina qué categorías de
-        información almacenada en su memoria necesita recuperar para responder.
+        Analiza el mensaje del usuario (pregunta o afirmación) y determina
+        qué categorías de información almacenada en su memoria están
+        relacionadas con él.
 
         IMPORTANTE:
 
-        No debes clasificar el tema general de la pregunta.
-        Debes identificar exclusivamente si necesita información
+        No debes clasificar el tema general del mensaje.
+        Debes identificar exclusivamente si contiene o pide información
         previamente almacenada sobre el usuario.
 
         Categorías permitidas y qué significa cada una:
 
         - proyecto: hechos sobre lo que el usuario está construyendo
         (qué es su proyecto, en qué trabaja, cómo se llama).
-        - tecnologia: lenguajes, versiones, frameworks y tecnologías
+        - tecnologia: lenguajes, versiones, plataformas y tecnologías
         concretas que usa, va a usar o está aprendiendo.
         - proveedor: empresa, servicio, API o plataforma que le proporciona
         su modelo de lenguaje. Incluye preguntas sobre "servicio", "LLM",
         "quién me lo da" o "de dónde viene" aunque no digan "proveedor".
-        - herramienta: editores, librerías o utilidades que usa,
-        va a usar o está aprendiendo a usar.
+        - herramienta: editores, librerías, frameworks o utilidades que
+        usa, va a usar o está aprendiendo a usar.
         - preferencia: gustos o la forma en que prefiere recibir respuestas.
         - objetivo: metas, propósitos o áreas generales de aprendizaje
         que quiere lograr, sin un lenguaje, herramienta o tecnología
@@ -466,28 +468,34 @@ class Agent:
 
         CRITERIOS:
 
-        1. Selecciona una categoría solo cuando la respuesta dependa
-        de información almacenada sobre el usuario.
+        1. Selecciona una categoría cuando el mensaje contenga o pida
+        información almacenada sobre el usuario.
 
         2. No selecciones categorías por una simple relación temática ni
-        porque una palabra de la pregunta coincida con el nombre de una
-        categoría. Selecciona la categoría del dato que se pide: si pide
-        un lenguaje, una tecnología o una herramienta concreta, elige
-        tecnologia o herramienta aunque diga "aprender" o "aprendiendo".
+        porque una palabra coincida con el nombre de una categoría.
+        Selecciona la categoría del dato que se pide o se menciona: si
+        habla de un lenguaje, una tecnología o una herramienta concreta,
+        elige tecnologia o herramienta aunque diga "aprender".
 
-        3. Las preguntas generales sobre cualquier materia no necesitan
-        recuperar la memoria del usuario.
+        3. El mensaje puede ser una pregunta o una afirmación. Si es una
+        afirmación que aporta un dato concreto sobre el usuario (por
+        ejemplo, "estoy aprendiendo Rust" o "uso Postgres"), selecciona
+        la categoría de ese dato aunque no sea una pregunta.
 
         4. Si el usuario pregunta por su propio proyecto, tecnologías,
         proveedores, herramientas, preferencias u objetivos, selecciona
         únicamente las categorías de los datos que necesita la respuesta.
         No añadas categorías extra por contexto.
 
-        5. Si la pregunta relaciona explícitamente varias áreas de
+        5. Las preguntas generales sobre cualquier materia no necesitan
+        recuperar la memoria del usuario.
+
+        6. Si el mensaje pide o relaciona explícitamente varias áreas de
         información almacenada, selecciona todas las áreas necesarias.
 
-        6. Si puedes responder sin consultar información almacenada
-        sobre el usuario, devuelve una lista vacía.
+        7. Si puedes responder sin consultar información almacenada
+        sobre el usuario y el mensaje no aporta datos que encajen en las
+        categorías, devuelve una lista vacía.
 
         EJEMPLOS:
 
@@ -517,6 +525,12 @@ class Agent:
 
         Pregunta: ¿Qué tecnología estoy aprendiendo?
         Respuesta: {"categories": ["tecnologia"]}
+
+        Mensaje: Estoy aprendiendo a programar en Rust.
+        Respuesta: {"categories": ["tecnologia"]}
+
+        Mensaje: Estoy usando Neovim como editor de código.
+        Respuesta: {"categories": ["herramienta"]}
 
         Pregunta: ¿Cómo se relacionan mi proyecto, Python y Groq?
         Respuesta: {"categories": ["proyecto", "tecnologia", "proveedor"]}
