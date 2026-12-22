@@ -7,11 +7,12 @@ las preguntas una a una por la entrada estándar y revisa las respuestas.
 
 ## Contenido
 
-- `banco_preguntas.json`: 25 casos con la pregunta, las categorías de memoria
+- `banco_preguntas.json`: 26 casos con la pregunta, las categorías de memoria
   esperadas, las herramientas que debería ejecutar, palabras que deben (o no)
   aparecer en la respuesta y, en aprendizaje, el conocimiento que debe quedar
-  guardado. Grupos: `memoria` (11), `general` (6), `herramienta` (2) y
-  `aprendizaje` (6: tres pares Rust, OpenRouter y Rich).
+  guardado. Grupos: `memoria` (11), `general` (6), `herramienta` (2),
+  `habilidad` (1: S01 con `load_skill`) y `aprendizaje` (6: tres pares Rust,
+  OpenRouter y Rich).
 - `datos_semilla/knowledge.json`: seis conocimientos de ejemplo (uno por
   categoría) con sus embeddings ya calculados. El banco no toca tus datos
   reales de `data/`: los copia a un directorio temporal en cada ejecución.
@@ -88,7 +89,7 @@ quieres repetirlos. Se puede combinar con `--grupo` o `--ids`.
 Cada pregunta gasta unas **3 peticiones** al modelo: una para identificar
 conocimientos, otra para identificar la intención y otra para responder; las
 preguntas con herramientas suelen gastar una más. Una pasada completa de los
-25 casos ronda las **78 peticiones**.
+26 casos ronda las **82 peticiones**.
 
 El plan gratuito de Groq permite **100 peticiones al día** por organización.
 Si se agota la cuota (error 429), las respuestas del agente serán mensajes de
@@ -104,12 +105,15 @@ error y el banco las marcará como fallos. Para no quedarte sin cuota:
 | Campo del banco       | Comprobación                                                                 |
 | --------------------- | ---------------------------------------------------------------------------- |
 | `categorias`          | Categorías devueltas por `identify_intent()` (se leen de la traza `DEBUG`)   |
-| `herramientas`        | Herramientas ejecutadas realmente (`calculate`, `get_datetime`, `search_web`)|
+| `herramientas`        | Herramientas ejecutadas realmente (`calculate`, `get_datetime`, `search_web`, `load_skill`) |
 | `debe_contener`       | Todas esas palabras aparecen en la respuesta (sin distinguir acentos/mayúsculas) |
 | `debe_contener_alguno`| Al menos una de esas palabras aparece en la respuesta                        |
 | `no_debe_contener`    | Ninguna de esas palabras aparece (por ejemplo, para detectar fugas de memoria) |
 | `aprende`             | En aprendizaje, el `knowledge.json` temporal contiene la categoría y palabra indicadas |
 | `respuesta_no_vacia`  | Siempre se comprueba que el agente responde algo                             |
+
+El caso S01 comprueba que el agente cargue una habilidad del directorio
+`skills/` del proyecto mediante `load_skill`.
 
 Para leer la intención y las herramientas, el lanzador fuerza `LOG_LEVEL=DEBUG`
 en el subproceso. El resto de la salida de `main.py` no se modifica.

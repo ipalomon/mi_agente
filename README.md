@@ -62,10 +62,14 @@ mi_agente/
 │   └── notas-embeddings-antiguas.md  # Apuntes de aprendizaje (no describen la implementación actual)
 │
 ├── evaluacion/             # Banco de pruebas de extremo a extremo contra main.py
-│   ├── banco_preguntas.json     # 25 casos con lo que se espera de cada uno
+│   ├── banco_preguntas.json     # 26 casos con lo que se espera de cada uno
 │   ├── datos_semilla/knowledge.json  # Conocimientos de ejemplo con embeddings
 │   ├── ejecutar_banco.py        # Lanza main.py y evalua las respuestas
 │   └── LEEME.md                 # Como usar el banco
+│
+├── skills/                 # Habilidades en formato SKILL.md
+│   ├── explicaciones-paso-a-paso/SKILL.md
+│   └── revision-codigo/SKILL.md
 │
 ├── tests/                  # Pruebas automáticas y scripts manuales
 │
@@ -73,6 +77,7 @@ mi_agente/
 ├── agent.py                # Lógica principal del agente
 ├── memory.py               # Memoria: guardado, carga y recuperación
 ├── tools.py                # Definición y ejecución de herramientas
+├── skills.py               # Carga y catálogo de habilidades (SKILL.md)
 ├── migrate_knowledge.py    # Migración puntual de las claves antiguas de knowledge.json
 │
 ├── .env                    # Variables de entorno y API Key (no se sube a Git)
@@ -121,8 +126,13 @@ Contiene las herramientas disponibles para el agente:
 - Consulta de fecha y hora.
 - Calculadora.
 - Búsqueda en Internet.
+- Carga de habilidades (`load_skill`).
 
 También contiene el catálogo `OPENAI_TOOLS` y la función `execute_tool()`.
+
+**skills.py**
+
+Carga las habilidades en formato `SKILL.md`: lee el frontmatter (`name` y `description`), construye el catálogo que se añade al prompt de sistema y devuelve el contenido completo cuando el modelo llama a `load_skill`.
 
 **.env**
 
@@ -285,7 +295,7 @@ respuesta = client.chat.completions.create(
 
 ## 8. Herramientas disponibles (Tools)
 
-El agente dispone de tres herramientas.
+El agente dispone de cuatro herramientas.
 
 ### 8.1. Fecha y hora
 
@@ -318,6 +328,25 @@ Devuelve hasta cinco resultados con:
 - Fragmento de texto.
 
 No abre ni lee las páginas enlazadas: el agente responde con los fragmentos obtenidos.
+
+### 8.4. Carga de habilidades (skills)
+
+Herramienta: `load_skill`
+
+Cada habilidad vive en `skills/<nombre>/SKILL.md` y empieza con un frontmatter sencillo:
+
+```markdown
+---
+name: mi-habilidad
+description: Cuándo debe usar el modelo esta habilidad.
+---
+
+Instrucciones en Markdown...
+```
+
+Al arrancar, el agente añade al prompt de sistema un catálogo con el nombre y la descripción de cada habilidad. Cuando la petición encaja con una descripción, el modelo llama a `load_skill`, recibe el cuerpo completo del `SKILL.md` y sigue sus instrucciones antes de responder. El detalle no se carga hasta ese momento.
+
+El proyecto incluye dos ejemplos: `explicaciones-paso-a-paso` y `revision-codigo`. Para añadir una habilidad basta crear su carpeta y su `SKILL.md`; para quitarla, borrar la carpeta.
 
 ## 9. Arquitectura de Tools
 
@@ -492,7 +521,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-`pytest` ejecuta las pruebas automáticas: `tests/test_memory.py` (memoria en un directorio temporal, sin tocar `data/`), `tests/test_agent.py` (`ask()` con cliente y memoria falsos, sin llamar a Groq) y `tests/test_banco_evaluacion.py` (utilidades del banco de evaluación, sin API). Los scripts `tests/check_*.py`, `tests/test_loop.py`, `tests/test_identify.py` y `tests/test_retrieve_knowledge.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; los dos últimos llaman a Groq y necesitan `.env`.
+`pytest` ejecuta las pruebas automáticas: `tests/test_memory.py` (memoria en un directorio temporal, sin tocar `data/`), `tests/test_agent.py` (`ask()` con cliente y memoria falsos, sin llamar a Groq) y `tests/test_banco_evaluacion.py` (utilidades del banco de evaluación, sin API) y `tests/test_skills.py` (carga de SKILL.md y herramienta `load_skill`). Los scripts `tests/check_*.py`, `tests/test_loop.py`, `tests/test_identify.py` y `tests/test_retrieve_knowledge.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; los dos últimos llaman a Groq y necesitan `.env`.
 
 **Banco de extremo a extremo.** Para probar el agente ejecutando `main.py` como lo haría una persona:
 
@@ -502,7 +531,7 @@ python evaluacion/ejecutar_banco.py --grupo memoria
 python evaluacion/ejecutar_banco.py --ids M01,G02,T01
 ```
 
-Arranca `main.py` en un directorio temporal con una semilla de seis conocimientos (sin tocar tu `data/`), le envía 25 preguntas una a una y comprueba las categorías detectadas, las herramientas ejecutadas, las palabras clave de las respuestas y que los conocimientos de aprendizaje queden guardados con la categoría correcta en `knowledge.json`. Una pasada completa consume unas 78 peticiones a Groq (el plan gratuito permite 100 al día): el banco acepta `--pausa`, filtros por grupo o ID y `--solo-fallos` para repetir únicamente los casos que fallaron en el último informe. Detalles en `evaluacion/LEEME.md`.
+Arranca `main.py` en un directorio temporal con una semilla de seis conocimientos (sin tocar tu `data/`), le envía 26 preguntas una a una y comprueba las categorías detectadas, las herramientas ejecutadas, las palabras clave de las respuestas y que los conocimientos de aprendizaje queden guardados con la categoría correcta en `knowledge.json`; en S01 se comprueba además que el agente cargue una habilidad con `load_skill`. Una pasada completa consume unas 82 peticiones a Groq (el plan gratuito permite 100 al día): el banco acepta `--pausa`, filtros por grupo o ID y `--solo-fallos` para repetir únicamente los casos que fallaron en el último informe. Detalles en `evaluacion/LEEME.md`.
 
 ## 13. Conceptos de inteligencia artificial aprendidos
 
@@ -571,7 +600,7 @@ Arranca `main.py` en un directorio temporal con una semilla de seis conocimiento
 
 - **Inglés** para los identificadores: clases, funciones, variables, atributos, claves JSON y nombres de archivo `.py` (`search_web`, `load_knowledge`, `category`).
 - **Español** para comentarios, docstrings, mensajes al usuario, instrucciones al modelo y los valores de categoría (`proyecto`, `tecnologia`, `proveedor`, `herramienta`, `preferencia`, `objetivo`).
-- Los nombres de las herramientas y sus parámetros (`get_datetime`, `calculate`, `search_web`; `timezone`, `expression`, `query`, `max_results`) forman parte del catálogo que ve el modelo: si se cambian, hay que cambiarlos también en `OPENAI_TOOLS` y en las instrucciones.
+- Los nombres de las herramientas y sus parámetros (`get_datetime`, `calculate`, `search_web`, `load_skill`; `timezone`, `expression`, `query`, `max_results`, `name`) forman parte del catálogo que ve el modelo: si se cambian, hay que cambiarlos también en `OPENAI_TOOLS` y en las instrucciones.
 - Formato con Ruff (`ruff format .`) antes de cada commit.
 
 ---

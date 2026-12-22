@@ -11,6 +11,8 @@ import operator
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from skills import load_skill_content
+
 
 def get_datetime(timezone: str | None = None) -> str:
     """Devuelve la fecha y hora actuales en ISO 8601.
@@ -138,12 +140,18 @@ def search_web(query: str, max_results: int = 3) -> str:
     return "\n".join(lines)
 
 
+def load_skill(name: str) -> str:
+    """Devuelve las instrucciones completas de una habilidad (SKILL.md)."""
+    return load_skill_content(name)
+
+
 # El agente solo conoce este mapa. Añadir una herramienta es registrar
 # la función aquí y describirla en OPENAI_TOOLS.
 TOOLS = {
     "get_datetime": get_datetime,
     "calculate": calculate,
     "search_web": search_web,
+    "load_skill": load_skill,
 }
 
 
@@ -235,6 +243,28 @@ OPENAI_TOOLS = [
                     },
                 },
                 "required": ["query"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "load_skill",
+            "description": (
+                "Carga las instrucciones completas de una habilidad (SKILL.md) "
+                "del catálogo del sistema. Úsala cuando la petición del usuario "
+                "encaje con la descripción de una habilidad, antes de responder."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Nombre exacto de la habilidad del catálogo.",
+                    }
+                },
+                "required": ["name"],
                 "additionalProperties": False,
             },
         },
