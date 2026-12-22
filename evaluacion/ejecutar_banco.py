@@ -267,8 +267,8 @@ def main() -> int:
         return 2
 
     env = build_env()
-    if not env.get("GROQ_API_KEY"):
-        print("Falta GROQ_API_KEY en el entorno ni en .env; no se puede ejecutar el banco.")
+    if not env.get("LLM_API_KEY"):
+        print("Falta LLM_API_KEY en el entorno ni en .env; no se puede ejecutar el banco.")
         return 2
 
     seed_path = (args.banco.parent / bank["semilla"]).resolve()

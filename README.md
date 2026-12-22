@@ -206,18 +206,18 @@ Crear un archivo llamado `.env` en la raíz del proyecto.
 Contenido:
 
 ```env
-GROQ_API_KEY=tu_clave_api
-GROQ_MODEL=openai/gpt-oss-120b
-GROQ_BASE_URL=https://api.groq.com/openai/v1
+LLM_API_KEY=tu_clave_api
+LLM_MODEL=openai/gpt-oss-120b
+LLM_BASE_URL=https://api.groq.com/openai/v1
 ```
 
 Descripción:
 
-| Variable      | Función                         |
-| ------------- | ------------------------------- |
-| GROQ_API_KEY  | Clave de autenticación de Groq  |
-| GROQ_MODEL    | Modelo de lenguaje seleccionado |
-| GROQ_BASE_URL | Dirección de la API de Groq     |
+| Variable      | Función                                        |
+| ------------- | ---------------------------------------------- |
+| LLM_API_KEY  | Clave de autenticación del proveedor           |
+| LLM_MODEL    | Modelo de lenguaje seleccionado                |
+| LLM_BASE_URL | URL base del proveedor (compatible con OpenAI) |
 
 El archivo `.env` es leído mediante `python-dotenv`:
 
@@ -232,9 +232,9 @@ Para obtener las variables:
 ```python
 import os
 
-api_key = os.getenv("GROQ_API_KEY")
-model = os.getenv("GROQ_MODEL")
-base_url = os.getenv("GROQ_BASE_URL")
+api_key = os.getenv("LLM_API_KEY")
+model = os.getenv("LLM_MODEL")
+base_url = os.getenv("LLM_BASE_URL")
 ```
 
 ### Protección de credenciales y datos
@@ -250,22 +250,22 @@ data/*.bak
 
 Antes de cada commit, comprueba con `git status` que ni `.env` ni `data/*.json` aparecen en la lista.
 
-## 7. Configuración del cliente Groq
+## 7. Configuración del cliente del LLM
 
-Utilizamos el SDK de OpenAI para comunicarnos con Groq.
+Utilizamos el SDK de OpenAI para comunicarnos con el proveedor configurado (por ejemplo, Groq).
 
 ```python
 from openai import OpenAI
 
 client = OpenAI(
-    api_key=os.getenv("GROQ_API_KEY"),
-    base_url=os.getenv("GROQ_BASE_URL")
+    api_key=os.getenv("LLM_API_KEY"),
+    base_url=os.getenv("LLM_BASE_URL")
 )
 ```
 
-Aunque utilizamos la biblioteca `openai`, las peticiones se dirigen al servidor de Groq gracias a `base_url`.
+Aunque utilizamos la biblioteca `openai`, las peticiones se dirigen al servidor indicado por `LLM_BASE_URL`.
 
-También sirve para otros proveedores compatibles con OpenAI cambiando `GROQ_BASE_URL`, `GROQ_MODEL` y la clave. Por ejemplo, OpenCode Zen Go (`https://opencode.ai/zen/go/v1`, modelo `deepseek-v4.1-flash`): ese gateway exige la cabecera `x-opencode-session` en cada petición; el agente la añade automáticamente cuando la URL apunta a un dominio `opencode.ai`, con un identificador estable por conversación (`OPENCODE_SESSION_ID` permite fijarlo).
+También sirve para otros proveedores compatibles con OpenAI cambiando `LLM_BASE_URL`, `LLM_MODEL` y la clave. Por ejemplo, OpenCode Zen Go (`https://opencode.ai/zen/go/v1`, modelo `deepseek-v4.1-flash`): ese gateway exige la cabecera `x-opencode-session` en cada petición; el agente la añade automáticamente cuando la URL apunta a un dominio `opencode.ai`, con un identificador estable por conversación (`OPENCODE_SESSION_ID` permite fijarlo).
 
 El modelo seleccionado es:
 

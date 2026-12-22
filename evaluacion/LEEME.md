@@ -28,7 +28,7 @@ python evaluacion/ejecutar_banco.py
 ```
 
 El script usa automáticamente el Python de `.venv` aunque lo llames desde
-fuera. Necesita `GROQ_API_KEY` en `.env` o en el entorno. La primera pregunta
+fuera. Necesita `LLM_API_KEY` en `.env` o en el entorno. La primera pregunta
 tarda ~30 s porque `main.py` carga el modelo de embeddings; después cada
 pregunta suele tardar unos segundos.
 

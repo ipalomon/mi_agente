@@ -34,16 +34,16 @@ configuración del proveedor sin modificar la lógica principal.
 **Cómo se hace**
 
 -   Python 3.13.3 y entorno virtual `.venv`.
--   SDK `openai`, utilizado con la API compatible de Groq.
+-   SDK `openai`, utilizado con una API compatible (por ejemplo, Groq u OpenCode Zen Go).
 -   `python-dotenv` para leer variables del fichero `.env`.
 -   `sentence-transformers` para los embeddings locales (384 dimensiones).
 -   `ddgs` para la búsqueda web y `tzdata` para las zonas horarias.
 -   `pytest` y `ruff` como dependencias de desarrollo
     (`requirements-dev.txt`).
--   Modelo configurado mediante `GROQ_MODEL`, actualmente
-    `openai/gpt-oss-120b`.
--   Dirección del servicio mediante `GROQ_BASE_URL`.
--   Clave mediante `GROQ_API_KEY`; debe mantenerse privada y fuera del
+-   Modelo configurado mediante `LLM_MODEL` en `.env`; el código no
+    impone un modelo por defecto.
+-   Dirección del servicio mediante `LLM_BASE_URL`.
+-   Clave mediante `LLM_API_KEY`; debe mantenerse privada y fuera del
     repositorio.
 
 ## 3. Estructura funcional
@@ -85,7 +85,7 @@ fácil de mantener.
 
 **Qué vamos a hacer**
 
-Conectar el agente con Groq mediante el cliente `OpenAI`.
+Conectar el agente con un proveedor compatible con OpenAI (Groq, OpenCode Zen Go, etc.).
 
 **Para qué sirve**
 
@@ -94,8 +94,8 @@ ejecución de herramientas.
 
 **Cómo se hace**
 
-El cliente utiliza `GROQ_API_KEY` y `GROQ_BASE_URL`. El modelo se
-obtiene de `GROQ_MODEL`. Las llamadas se realizan mediante
+El cliente utiliza `LLM_API_KEY` y `LLM_BASE_URL`. El modelo se
+obtiene de `LLM_MODEL`. Las llamadas se realizan mediante
 `client.chat.completions.create()`.
 
 ## 5. Herramientas del agente

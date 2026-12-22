@@ -136,17 +136,17 @@ class Agent:
     def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None:
 
         # CONEXIÓN CON EL PROVEEDOR COMPATIBLE CON OPENAI
-        # GROQ_* se mantiene por compatibilidad con .env, pero base_url y
+        # Las variables LLM_* de .env configuran la conexion; base_url y
         # modelo pueden apuntar a Groq u otro proveedor compatible.
         self.client = client or self._build_client()
-        self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+        self.model = model or os.getenv("LLM_MODEL")
         self.memory = Memory()
         self.messages: list[dict] = [{"role": "system", "content": _INSTRUCTIONS}]
 
     @staticmethod
     def _build_client() -> OpenAI:
         """Crea el cliente y añade la sesión que exige OpenCode Go."""
-        base_url = os.getenv("GROQ_BASE_URL")
+        base_url = os.getenv("LLM_BASE_URL")
         default_headers: dict[str, str] = {}
 
         hostname = (urlparse(base_url).hostname or "").lower() if base_url else ""
@@ -157,7 +157,7 @@ class Agent:
             default_headers["x-opencode-session"] = session_id
 
         return OpenAI(
-            api_key=os.getenv("GROQ_API_KEY"),
+            api_key=os.getenv("LLM_API_KEY"),
             base_url=base_url,
             default_headers=default_headers,
         )

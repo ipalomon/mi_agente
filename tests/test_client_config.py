@@ -17,9 +17,9 @@ class _DummyMemory:
 def _patch_env(monkeypatch, base_url: str) -> None:
     monkeypatch.setattr(agent_mod, "OpenAI", _DummyClient)
     monkeypatch.setattr(agent_mod, "Memory", _DummyMemory)
-    monkeypatch.setenv("GROQ_API_KEY", "test-key")
-    monkeypatch.setenv("GROQ_BASE_URL", base_url)
-    monkeypatch.setenv("GROQ_MODEL", "modelo-de-prueba")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_BASE_URL", base_url)
+    monkeypatch.setenv("LLM_MODEL", "modelo-de-prueba")
     monkeypatch.delenv("OPENCODE_SESSION_ID", raising=False)
 
 

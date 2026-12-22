@@ -97,8 +97,8 @@ revisa las dependencias declaradas por el proyecto antes de continuar.
 
 **Qué vamos a hacer**
 
-Configurar la conexión con Groq sin escribir credenciales directamente
-en el código.
+Configurar la conexión con el proveedor del modelo sin escribir credenciales
+directamente en el código.
 
 **Para qué sirve**
 
@@ -109,9 +109,9 @@ Para que el agente pueda autenticarse y seleccionar el modelo.
 Crea un fichero `.env` en la raíz del proyecto con esta estructura:
 
 ``` dotenv
-GROQ_API_KEY=TU_CLAVE_DE_GROQ
-GROQ_BASE_URL=URL_BASE_COMPATIBLE_DE_GROQ
-GROQ_MODEL=openai/gpt-oss-120b
+LLM_API_KEY=TU_CLAVE_API
+LLM_BASE_URL=URL_BASE_DEL_PROVEEDOR
+LLM_MODEL=openai/gpt-oss-120b
 ```
 
 Sustituye los valores de ejemplo por los datos vigentes de tu cuenta y
@@ -202,8 +202,8 @@ flowchart TD
     PowerShell y aplica el cambio temporal indicado en el paso 4.
 -   **No encuentra una librería:** confirma que `.venv` está activo y
     vuelve a ejecutar `pip install -r requirements.txt`.
--   **Error de autenticación o modelo:** revisa `GROQ_API_KEY`,
-    `GROQ_BASE_URL` y `GROQ_MODEL`; no publiques la clave.
+-   **Error de autenticación o modelo:** revisa `LLM_API_KEY`,
+    `LLM_BASE_URL` y `LLM_MODEL`; no publiques la clave.
 -   **Error al recuperar embeddings:** comprueba que las dependencias
     están instaladas y que el equipo puede descargar el modelo la
     primera vez.
