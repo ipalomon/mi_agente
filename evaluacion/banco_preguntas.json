@@ -138,6 +138,14 @@
       "herramientas": ["search_web"]
     },
     {
+      "id": "S01",
+      "grupo": "habilidad",
+      "pregunta": "Explícame paso a paso qué es la recursividad.",
+      "categorias": [],
+      "herramientas": ["load_skill"],
+      "debe_contener_alguno": ["recursiv", "funcion", "llama"]
+    },
+    {
       "id": "A01",
       "grupo": "aprendizaje",
       "pregunta": "Estoy aprendiendo a programar en Rust.",

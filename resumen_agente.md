@@ -63,6 +63,8 @@ fácil de mantener.
     herramientas.
 -   `memory.py`: guarda, carga y recupera conocimientos e historial.
 -   `tools.py`: contiene las herramientas disponibles.
+-   `skills.py` y `skills/`: cargan y almacenan las habilidades en formato
+    `SKILL.md`.
 -   `main.py`: punto de entrada por consola.
 -   `tests/`: pruebas automáticas de memoria y de `Agent.ask()`, además
     de scripts manuales del bucle y de la recuperación.
@@ -112,7 +114,7 @@ limitarse a generar texto.
 
 **Cómo se hace**
 
-Se han definido tres herramientas:
+Se han definido cuatro herramientas:
 
 -   `calculate`: evalúa expresiones matemáticas mediante un árbol AST y
     una lista permitida de operaciones; no utiliza `eval`.
@@ -120,6 +122,8 @@ Se han definido tres herramientas:
     mediante `ZoneInfo`.
 -   `search_web`: realiza búsquedas web y devuelve títulos, enlaces y
     fragmentos.
+-   `load_skill`: carga las instrucciones completas de una habilidad
+    (`SKILL.md`) del catálogo que el agente añade al prompt de sistema.
 
 El modelo selecciona las herramientas mediante `tools=OPENAI_TOOLS` y
 `tool_choice="auto"`. El agente ejecuta las llamadas y devuelve sus
@@ -187,7 +191,7 @@ El método `_loop()` llama al LLM, comprueba si existen solicitudes de
 herramientas, las ejecuta y devuelve los resultados al modelo. Se
 estableció `MAX_ITERATIONS = 5` como límite de seguridad.
 
-Para mantener la secuencia correcta con Groq, se añade al contexto el
+Para mantener la secuencia correcta con el LLM, se añade al contexto el
 mensaje del asistente que contiene las solicitudes de herramientas antes
 de incorporar las respuestas `role: tool`.
 
@@ -544,12 +548,14 @@ que no llaman a Groq ni cargan el modelo real de embeddings:
 -   `tests/test_banco_evaluacion.py`: utilidades del banco de evaluación
     (lectura de la salida de `main.py`, normalización y comprobaciones),
     sin llamar a la API.
+-   `tests/test_skills.py`: lectura de `SKILL.md`, catálogo, herramienta
+    `load_skill` y prompt de sistema con habilidades.
 
 Se ejecutan con `pip install -r requirements-dev.txt` y `pytest` desde la
 raíz del proyecto.
 
 Además, `evaluacion/ejecutar_banco.py` lanza `python main.py` como
-subproceso con 25 preguntas de extremo a extremo (memoria, generales,
+subproceso con 26 preguntas de extremo a extremo (memoria, generales,
 herramientas y aprendizaje) y guarda el informe en
 `evaluacion/resultados/`. No forma parte de `pytest` porque gasta cuota de
 la API.
@@ -570,7 +576,8 @@ necesita y para que un fallo de la memoria no impida responder.
 
 **Cómo se hace**
 
--   Las instrucciones nombran `get_datetime`, `calculate` y `search_web`.
+-   Las instrucciones nombran `get_datetime`, `calculate` y `search_web`, y el
+    catálogo de habilidades indica cuándo usar `load_skill`.
     Tras una búsqueda con resultados, el modelo debe responder con los
     fragmentos y no repetir una consulta equivalente.
 -   `_loop()` guarda el resultado de cada llamada por nombre y

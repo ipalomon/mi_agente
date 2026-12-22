@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from openai import APIError, OpenAI
 
 from memory import Memory
+from skills import format_skills_catalog
 from tools import OPENAI_TOOLS, execute_tool
 
 load_dotenv()
@@ -138,6 +139,21 @@ Si no existe información relevante, devuelve:
 """
 
 
+def _build_system_prompt() -> str:
+    """Añade al prompt de sistema el catálogo de habilidades disponibles."""
+    catalog = format_skills_catalog()
+    if not catalog:
+        return _INSTRUCTIONS
+    return (
+        _INSTRUCTIONS
+        + "\n\nHABILIDADES (SKILLS) DISPONIBLES:\n"
+        + catalog
+        + "\n\nSi la petición del usuario encaja con la descripción de una habilidad, "
+        "llama primero a la herramienta load_skill con su nombre exacto y sigue "
+        "sus instrucciones antes de responder. Si ninguna encaja, no uses load_skill."
+    )
+
+
 class Agent:
     def __init__(self, client: OpenAI | None = None, model: str | None = None) -> None:
 
@@ -147,7 +163,9 @@ class Agent:
         self.client = client or self._build_client()
         self.model = model or os.getenv("LLM_MODEL")
         self.memory = Memory()
-        self.messages: list[dict] = [{"role": "system", "content": _INSTRUCTIONS}]
+        self.messages: list[dict] = [
+            {"role": "system", "content": _build_system_prompt()}
+        ]
 
     @staticmethod
     def _build_client() -> OpenAI:
