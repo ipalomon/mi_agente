@@ -2,7 +2,7 @@
 
 Agente de inteligencia artificial desarrollado en Python que utiliza un modelo LLM para mantener conversaciones, ejecutar herramientas externas (*Tools*) y conservar conocimientos útiles entre sesiones mediante memoria persistente y recuperación semántica.
 
-El proyecto utiliza Groq como proveedor del modelo de lenguaje, mediante el SDK oficial de OpenAI y la API compatible con Chat Completions. Los embeddings se calculan en local con `sentence-transformers`.
+El proyecto utiliza LLM como proveedor del modelo de lenguaje, la API compatible con Chat Completions. Los embeddings se calculan en local con `sentence-transformers`.
 
 > Para una instalación paso a paso en Windows, consulta `quickStart.md`. Para el detalle de la memoria, consulta `resumen_agente.md`.
 
@@ -14,7 +14,7 @@ El proyecto utiliza Groq como proveedor del modelo de lenguaje, mediante el SDK 
 | Cursor                | Entorno de desarrollo (IDE)                         |
 | Git (rama `dev`)      | Control de versiones; los cambios se confirman en `dev` |
 | Groq                  | Proveedor de inferencia del modelo                  |
-| GPT-OSS 120B          | Modelo de lenguaje (`openai/gpt-oss-120b`)          |
+| GPT-OSS 120B          | Modelo de lenguaje          |
 | OpenAI Python SDK     | Comunicación con el modelo                          |
 | python-dotenv         | Gestión de variables de entorno                     |
 | ddgs                  | Búsquedas en Internet                               |
@@ -30,10 +30,11 @@ Antes de comenzar, necesitamos:
 - Python 3.13 o superior.
 - Cursor instalado.
 - Una cuenta en Groq.
-- Una clave API de Groq.
+- Una clave API del Proveedor que se use.
+- Una cabecera si el proveedor asi lo requiere.
 - Conexión a Internet (la primera ejecución descarga los pesos del modelo de embeddings).
 
-### Obtener la API Key
+### Obtener la API Key por ejemplo:
 
 Registrarse en:
 
