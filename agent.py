@@ -421,33 +421,41 @@ class Agent:
         Debes identificar exclusivamente si necesita información
         previamente almacenada sobre el usuario.
 
-        Categorías permitidas:
+        Categorías permitidas y qué significa cada una:
 
-        - proyecto
-        - tecnologia
-        - proveedor
-        - herramienta
-        - preferencia
-        - objetivo
+        - proyecto: hechos sobre lo que el usuario está construyendo
+        (qué es su proyecto, en qué trabaja, cómo se llama).
+        - tecnologia: lenguajes, versiones y tecnologías concretas que usa.
+        - proveedor: empresa, servicio, API o plataforma que le proporciona
+        su modelo de lenguaje. Incluye preguntas sobre "servicio", "LLM",
+        "quién me lo da" o "de dónde viene" aunque no digan "proveedor".
+        - herramienta: editores, librerías o utilidades que usa.
+        - preferencia: gustos o la forma en que prefiere recibir respuestas.
+        - objetivo: metas, propósitos o aprendizajes que quiere lograr.
+        No es lo mismo que proyecto: si preguntan por su meta u objetivo,
+        elige solo objetivo aunque mencionen la palabra "proyecto".
 
         Puedes seleccionar una o varias categorías.
 
         CRITERIOS:
 
-        1. Selecciona una categoría cuando la respuesta dependa
+        1. Selecciona una categoría solo cuando la respuesta dependa
         de información almacenada sobre el usuario.
 
-        2. No selecciones categorías por una simple relación temática.
+        2. No selecciones categorías por una simple relación temática ni
+        porque una palabra de la pregunta coincida con el nombre de una
+        categoría. Selecciona la categoría del dato que se pide.
 
         3. Las preguntas generales sobre cualquier materia no necesitan
         recuperar la memoria del usuario.
 
-        4. Si el usuario pregunta por su propio proyecto, tecnologías
-        utilizadas, proveedores, herramientas, preferencias u objetivos,
-        selecciona las categorías correspondientes.
+        4. Si el usuario pregunta por su propio proyecto, tecnologías,
+        proveedores, herramientas, preferencias u objetivos, selecciona
+        únicamente las categorías de los datos que necesita la respuesta.
+        No añadas categorías extra por contexto.
 
         5. Si la pregunta relaciona explícitamente varias áreas de
-        información almacenada, selecciona todas las necesarias.
+        información almacenada, selecciona todas las áreas necesarias.
 
         6. Si puedes responder sin consultar información almacenada
         sobre el usuario, devuelve una lista vacía.
@@ -462,6 +470,18 @@ class Agent:
 
         Pregunta: ¿Qué empresa proporciona mi modelo de lenguaje?
         Respuesta: {"categories": ["proveedor"]}
+
+        Pregunta: ¿Quién me suministra el modelo de lenguaje?
+        Respuesta: {"categories": ["proveedor"]}
+
+        Pregunta: ¿Qué servicio de inteligencia artificial estoy usando?
+        Respuesta: {"categories": ["proveedor"]}
+
+        Pregunta: ¿Qué meta quiero alcanzar con mi proyecto?
+        Respuesta: {"categories": ["objetivo"]}
+
+        Pregunta: ¿Qué estoy aprendiendo con este proyecto?
+        Respuesta: {"categories": ["objetivo"]}
 
         Pregunta: ¿Cómo se relacionan mi proyecto, Python y Groq?
         Respuesta: {"categories": ["proyecto", "tecnologia", "proveedor"]}

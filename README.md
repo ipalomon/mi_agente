@@ -499,7 +499,7 @@ python evaluacion/ejecutar_banco.py --grupo memoria
 python evaluacion/ejecutar_banco.py --ids M01,G02,T01
 ```
 
-Arranca `main.py` en un directorio temporal con una semilla de seis conocimientos (sin tocar tu `data/`), le envía 21 preguntas una a una y comprueba las categorías detectadas, las herramientas ejecutadas y las palabras clave de las respuestas. Una pasada completa consume unas 66 peticiones a Groq (el plan gratuito permite 100 al día): el banco acepta `--pausa` y filtros por grupo o ID. Detalles en `evaluacion/LEEME.md`.
+Arranca `main.py` en un directorio temporal con una semilla de seis conocimientos (sin tocar tu `data/`), le envía 21 preguntas una a una y comprueba las categorías detectadas, las herramientas ejecutadas y las palabras clave de las respuestas. Una pasada completa consume unas 66 peticiones a Groq (el plan gratuito permite 100 al día): el banco acepta `--pausa`, filtros por grupo o ID y `--solo-fallos` para repetir únicamente los casos que fallaron en el último informe. Detalles en `evaluacion/LEEME.md`.
 
 ## 13. Conceptos de inteligencia artificial aprendidos
 
