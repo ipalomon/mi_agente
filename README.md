@@ -521,7 +521,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-`pytest` ejecuta las pruebas automáticas: `tests/test_memory.py` (memoria en un directorio temporal, sin tocar `data/`), `tests/test_agent.py` (`ask()` con cliente y memoria falsos, sin llamar a Groq) y `tests/test_banco_evaluacion.py` (utilidades del banco de evaluación, sin API) y `tests/test_skills.py` (carga de SKILL.md y herramienta `load_skill`). Los scripts `tests/check_*.py`, `tests/test_loop.py`, `tests/test_identify.py` y `tests/test_retrieve_knowledge.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; los dos últimos llaman a Groq y necesitan `.env`.
+`pytest` ejecuta las pruebas automáticas: `tests/test_memory.py` (memoria en un directorio temporal, sin tocar `data/`), `tests/test_agent.py` (`ask()` con cliente y memoria falsos, sin llamar a LLM) y `tests/test_banco_evaluacion.py` (utilidades del banco de evaluación, sin API) y `tests/test_skills.py` (carga de SKILL.md y herramienta `load_skill`). Los scripts `tests/check_*.py`, `tests/test_loop.py`, `tests/test_identify.py` y `tests/test_retrieve_knowledge.py` son comprobaciones manuales que se lanzan con `python tests/<archivo>.py`; los dos últimos llaman a LLM y necesitan `.env`.
 
 **Banco de extremo a extremo.** Para probar el agente ejecutando `main.py` como lo haría una persona:
 
