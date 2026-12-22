@@ -98,6 +98,20 @@ def load_failed_ids(report_path: Path) -> list[str]:
     ]
 
 
+def add_required_cases(selected: list[dict], all_cases: list[dict]) -> list[dict]:
+    """Anade los casos requeridos por dependencias, en orden del banco."""
+    by_id = {case["id"]: case for case in all_cases}
+    selected_ids = {case["id"] for case in selected}
+    pending = list(selected_ids)
+    while pending:
+        case_id = pending.pop()
+        for required in by_id.get(case_id, {}).get("requiere", []):
+            if required in by_id and required not in selected_ids:
+                selected_ids.add(required)
+                pending.append(required)
+    return [case for case in all_cases if case["id"] in selected_ids]
+
+
 def parse_responses(stdout: str) -> list[str]:
     return [match.group(1).strip() for match in TURN_RE.finditer(stdout)]
 
@@ -128,7 +142,12 @@ def add_check(checks: list[dict], name: str, ok: bool, detail: str = "") -> None
     checks.append({"check": name, "ok": bool(ok), "detalle": detail})
 
 
-def evaluate_case(case: dict, response: str, segment: dict | None) -> list[dict]:
+def evaluate_case(
+    case: dict,
+    response: str,
+    segment: dict | None,
+    knowledge_items: list[dict] | None = None,
+) -> list[dict]:
     checks: list[dict] = []
     response_normalized = normalize(response)
 
@@ -176,6 +195,21 @@ def evaluate_case(case: dict, response: str, segment: dict | None) -> list[dict]
     for needle in case.get("no_debe_contener", []):
         ok = normalize(needle) not in response_normalized
         add_check(checks, f"no_contiene:{needle}", ok)
+
+    if "aprende" in case:
+        expected = case["aprende"]
+        category = expected["categoria"]
+        needle = expected["contiene"]
+        if knowledge_items is None:
+            add_check(checks, "aprende", False, "no se pudo leer knowledge.json")
+        else:
+            found = any(
+                isinstance(item, dict)
+                and item.get("category") == category
+                and normalize(needle) in normalize(str(item.get("content", "")))
+                for item in knowledge_items
+            )
+            add_check(checks, "aprende", found, f"{category}:{needle}")
 
     return checks
 
@@ -262,13 +296,19 @@ def main() -> int:
     if args.limite > 0:
         cases = cases[: args.limite]
 
+    selected_ids = {case["id"] for case in cases}
+    cases = add_required_cases(cases, all_cases)
+    added_ids = [case["id"] for case in cases if case["id"] not in selected_ids]
+    if added_ids:
+        print(f"Se anaden casos requeridos por dependencia: {', '.join(added_ids)}")
+
     if not cases:
         print("No hay casos que ejecutar con esos filtros.")
         return 2
 
     env = build_env()
-    if not env.get("GROQ_API_KEY"):
-        print("Falta GROQ_API_KEY en el entorno ni en .env; no se puede ejecutar el banco.")
+    if not env.get("LLM_API_KEY"):
+        print("Falta LLM_API_KEY en el entorno ni en .env; no se puede ejecutar el banco.")
         return 2
 
     seed_path = (args.banco.parent / bank["semilla"]).resolve()
@@ -354,6 +394,16 @@ def main() -> int:
         stdout_text = stdout_path.read_text(encoding="utf-8", errors="replace")
         stderr_text = stderr_path.read_text(encoding="utf-8", errors="replace")
 
+        knowledge_items: list[dict] = []
+        knowledge_path = data_dir / "knowledge.json"
+        if knowledge_path.exists():
+            try:
+                loaded_knowledge = json.loads(knowledge_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                loaded_knowledge = []
+            if isinstance(loaded_knowledge, list):
+                knowledge_items = [item for item in loaded_knowledge if isinstance(item, dict)]
+
     if timed_out:
         print(
             f"Tiempo agotado ({args.timeout} s). Caso en curso: {timed_out_case}. "
@@ -381,7 +431,7 @@ def main() -> int:
     for index, case in enumerate(cases):
         response = responses[index] if index < len(responses) else ""
         segment = trace[index] if index < len(trace) else None
-        checks = evaluate_case(case, response, segment)
+        checks = evaluate_case(case, response, segment, knowledge_items)
         intent = (segment or {}).get("intent") or {}
         results.append(
             {
@@ -391,6 +441,7 @@ def main() -> int:
                 "estado": "OK" if all(item["ok"] for item in checks) else "FALLA",
                 "respuesta": response,
                 "categorias_esperadas": case.get("categorias"),
+                "aprende_esperado": case.get("aprende"),
                 "categorias_detectadas": intent.get("categories"),
                 "estado_intencion": intent.get("status"),
                 "herramientas_esperadas": case.get("herramientas"),
@@ -418,6 +469,11 @@ def main() -> int:
         if case["estado"] == "OK":
             bucket["ok"] += 1
 
+    learned_summary = [
+        {"category": item.get("category"), "content": item.get("content")}
+        for item in knowledge_items
+    ]
+
     result = {
         "fecha": datetime.now().astimezone().isoformat(timespec="seconds"),
         "banco": str(args.banco),
@@ -433,6 +489,7 @@ def main() -> int:
             "grupos": groups,
         },
         "casos": results,
+        "conocimientos_finales": learned_summary,
     }
 
     print()

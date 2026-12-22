@@ -16,8 +16,11 @@ def main() -> None:
         level=getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper(), logging.INFO),
         format="%(levelname)s %(name)s: %(message)s",
     )
-    if not os.getenv("GROQ_API_KEY"):
-        print("Falta GROQ_API_KEY. Copia .env.example a .env y escribe tu clave.")
+    if not os.getenv("LLM_API_KEY"):
+        print("Falta LLM_API_KEY. Copia .env.example a .env y escribe tu clave.")
+        sys.exit(1)
+    if not os.getenv("LLM_MODEL"):
+        print("Falta LLM_MODEL. Copia .env.example a .env y escribe el modelo.")
         sys.exit(1)
 
     agent = Agent()
